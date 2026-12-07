@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0b0b">
-<title>Server control</title>
+<title>Admin Panel</title>
 <link rel="stylesheet" href="/common.css">
 <style>
   body{min-height:100vh}
@@ -120,7 +120,7 @@
 <body>
 <div class="login-wrap" id="login">
   <div class="login">
-    <p class="kicker">Server control</p>
+    <p class="kicker">Admin Panel</p>
     <h1>Admin panel<span>Sign in with Pelican.</span></h1>
     <p class="sec-p" style="margin:0">Use the Discord account linked to your Pelican panel. You get in if your Pelican account has access to the Assetto Corsa server.</p>
     <div class="err" id="loginErr" style="display:none"></div>
@@ -138,13 +138,13 @@
 
 <div class="shell" id="app">
   <aside class="side">
-    <div class="brand"><div class="wordmark" id="wordmark">@server</div><p class="kicker">Server control</p></div>
+    <div class="brand"><div class="wordmark" id="wordmark">@server</div><p class="kicker">Admin Panel</p></div>
     <nav id="nav">
       <a class="on" data-tab="overview"><span class="n">01</span>Overview</a>
       <a data-tab="scen"><span class="n">02</span>Scenarios</a>
       <a data-tab="content"><span class="n">03</span>Content</a>
-      <a data-tab="activity"><span class="n">04</span>Activity</a>
-      <a data-tab="diag"><span class="n">05</span>Diagnostics</a>
+      <a data-tab="activity"><span class="n">04</span>Log</a>
+      <a data-tab="diag"><span class="n">05</span>Healthcheck</a>
     </nav>
     <div class="foot">
       <span class="status" id="sideStatus"></span>
@@ -158,7 +158,7 @@
     <!-- 01 overview -->
     <section class="panel on" id="p-overview">
       <div class="topbar">
-        <div><p class="kicker">Overview</p><h1>Dashboard <span id="ovSub"></span></h1></div>
+        <div><p class="kicker">Overview</p><h1>Dashboard</h1></div>
         <div class="spacer"></div>
         <div class="tb-actions">
           <button class="btn primary noarrow" data-power="start">Start</button>
@@ -197,7 +197,7 @@
     <!-- 02 scenarios -->
     <section class="panel" id="p-scen">
       <div class="topbar">
-        <div><p class="kicker">Scenarios</p><h1>Maps &amp; presets <span>Track, time, weather, traffic, cars.</span></h1></div>
+        <div><p class="kicker">Scenarios</p><h1>Maps &amp; presets</h1></div>
         <div class="spacer"></div>
         <div class="tb-actions">
           <button class="btn" id="importSc" title="Create a scenario from the server's current cfg files">Import current setup</button>
@@ -210,7 +210,7 @@
     <!-- 03 content -->
     <section class="panel" id="p-content">
       <div class="topbar">
-        <div><p class="kicker">Content</p><h1>Tracks &amp; cars <span>From the server's content folder.</span></h1></div>
+        <div><p class="kicker">Content</p><h1>Tracks &amp; cars</h1></div>
         <div class="spacer"></div>
         <span class="lbl" id="scanAt"></span>
         <button class="btn primary" id="scan">Scan server content</button>
@@ -228,14 +228,14 @@
 
     <!-- 04 activity -->
     <section class="panel" id="p-activity">
-      <div class="topbar"><div><p class="kicker">Activity</p><h1>Audit log <span>Who did what.</span></h1></div></div>
+      <div class="topbar"><div><p class="kicker">Log</p><h1>Log</h1></div></div>
       <div class="box"><h3><span class="n">01</span>Admin actions</h3><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody id="audit"></tbody></table></div>
       <div class="box"><h3><span class="n">02</span>Scenario changes</h3><table><thead><tr><th>When</th><th>By</th><th>Scenario</th></tr></thead><tbody id="history"></tbody></table></div>
     </section>
 
     <!-- 05 diagnostics -->
     <section class="panel" id="p-diag">
-      <div class="topbar"><div><p class="kicker">Diagnostics</p><h1>Checks <span>Pelican, Discord and the server.</span></h1></div><div class="spacer"></div><button class="btn primary" id="runDiag">Run checks</button></div>
+      <div class="topbar"><div><p class="kicker">Healthcheck</p><h1>Healthcheck</h1></div><div class="spacer"></div><button class="btn primary" id="runDiag">Run checks</button></div>
       <div class="box"><table><tbody id="diag"><tr><td class="muted">Click "Run checks".</td></tr></tbody></table></div>
     </section>
   </main>
@@ -282,13 +282,12 @@ function renderAll() {
   const st = l.state || 'unknown', stDot = st === 'running' ? 'ok' : st === 'offline' ? 'bad' : 'warn';
   $('version').textContent = O.version ? 'v ' + String(O.version).replace(/^main-(.{7}).*/, 'main·$1') : '';
   $('wordmark').textContent = '@' + String(O.siteName || 'server').replace(/\s+/g, '').toLowerCase();
-  document.title = (O.siteName || 'Server') + ' · control';
+  document.title = (O.siteName || 'Server') + ' · Admin Panel';
   $('sideStatus').innerHTML = `<span class="dot ${stDot}"></span>${esc(st)}${l.online ? ` · ${esc(l.clients)}/${esc(l.maxClients)}` : ''}`;
   const me = O.me || {};
   $('me').innerHTML = `${me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : `<span class="av">${esc((me.name || '?')[0])}</span>`}<span style="min-width:0">${esc(me.name)}<small>${esc(me.role || '')}${me.pelican ? ' · ' + esc(me.pelican) : ''}</small></span>`;
   document.querySelectorAll('[data-power=start]').forEach(b => b.disabled = st === 'running' || st === 'starting');
   document.querySelectorAll('[data-power=stop]').forEach(b => b.disabled = st === 'offline');
-  $('ovSub').textContent = st === 'running' ? 'Server running.' : st === 'offline' ? 'Server offline.' : st === 'starting' ? 'Starting…' : '';
 
   // stats
   const memLimit = null;
@@ -336,7 +335,7 @@ function renderAll() {
       <div style="min-width:0"><span class="lbl">${esc(s.layout || s.track)}</span><h4 style="margin-top:4px"><span class="dot" style="background:${esc(s.color)}"></span>${esc(s.name)} ${s.id === O.currentScenarioId ? '<span class="badge g">live</span>' : ''}</h4>
       <div class="sub">${esc(s.track)} · ${esc(s.time)} · ${esc(O.weatherTypes[s.weatherType] || s.weatherType)} · ${s.traffic.enabled ? 'traffic ' + (s.traffic.maxAiTargetCount ?? 'default') + ' max / ' + (s.traffic.aiPerPlayerTargetCount ?? 'default') + ' per player' : 'no traffic'} · ${s.playerCars.reduce((a, c) => a + c.count, 0)} player slots</div>
       ${v.errors.map(e => `<div class="err">✗ ${esc(e)}</div>`).join('')}${v.warnings.map(e => `<div class="warnt">⚠ ${esc(e)}</div>`).join('')}</div>
-      <div class="actions"><button class="act" data-edit="${s.id}">edit</button><button class="act" data-preview="${s.id}">preview</button><button class="btn sm primary" data-apply="${s.id}" ${v.errors.length ? 'disabled' : ''}>Apply</button></div></div>`;
+      <div class="actions"><button class="act" data-edit="${s.id}">edit</button><button class="btn sm primary" data-apply="${s.id}" ${v.errors.length ? 'disabled' : ''}>Apply</button></div></div>`;
   }).join('') || '<div class="empty" style="padding:20px 0">No scenarios yet.</div>';
 
   // content

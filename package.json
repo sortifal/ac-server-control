@@ -1,0 +1,10 @@
+{
+  "name": "ac-server-control",
+  "version": "1.1.0",
+  "description": "Admin dashboard for AssettoServer (AI traffic / Shutoko) on Pelican, with Discord login through Pelican",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "MIT",
+  "repository": "github:sortifal/ac-server-control"
+}

@@ -1,0 +1,13 @@
+# Standalone alternative to the Pelican egg.
+services:
+  ac-server-control:
+    image: ghcr.io/sortifal/ac-server-control:latest
+    container_name: ac-server-control
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/home/container/data

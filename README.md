@@ -1,0 +1,122 @@
+# AC Server Control
+
+[![Build & publish Docker image](https://github.com/sortifal/ac-server-control/actions/workflows/docker.yml/badge.svg)](https://github.com/sortifal/ac-server-control/actions/workflows/docker.yml)
+
+An admin dashboard for **AssettoServer** (AI traffic, Shutoko Revival Project) running under the **Pelican** "Assetto Corsa (Freeroam + AI)" egg. Admins sign in with the same Discord account they use on Pelican.
+
+- **Overview:** server status, drivers online, CPU, memory, uptime, network, what's running now, a quick-switch grid to load another scenario, and recent activity
+- **Scenarios:** create, edit, preview, import and apply map presets (track, time, WeatherFX weather, traffic, cars and skins)
+- **Content:** scan the server's tracks and cars, and check AI splines
+- **Activity:** audit log of every admin action
+- **Diagnostics:** checks for Pelican, Discord and the AC server
+
+No dependencies: just Node 18+.
+
+## How it works
+
+The app never runs AssettoServer itself. It uses the **Pelican Client API** to:
+
+1. read `cfg/server_cfg.ini`, `cfg/extra_cfg.yml`, `cfg/entry_list.ini`
+2. back them up to `cfg/webui-backup/`
+3. write the new versions for the chosen scenario
+4. send **restart** to the server
+
+What a scenario changes:
+
+| File | Keys written | Untouched |
+|---|---|---|
+| `server_cfg.ini` | `TRACK`, `CONFIG_TRACK`, `CARS`, `MAX_CLIENTS`, `SUN_ANGLE`, `TIME_OF_DAY_MULT`, `[WEATHER_0] GRAPHICS` (+ ambient temp) | name, ports, passwords, everything else |
+| `extra_cfg.yml` | `EnableWeatherFx`, `EnableAi`, `AiParams.MaxAiTargetCount`, `AiParams.AiPerPlayerTargetCount`, `AiParams.TwoWayTraffic`, `AiParams.TrafficDensity` (only if already in your file), plus your per-scenario overrides | comments, plugins, plugin config blocks after `---`, all your other tuning |
+| `entry_list.ini` | fully generated: player cars as `AI=none`, traffic cars as `AI=fixed` | — |
+
+**Shutoko / csp tracks:** tracks in `content/tracks/csp/<name>` are detected automatically and written as `TRACK=csp/<version>/../<name>`. The version already in your config is kept. If your config has none, the "Default CSP version" setting is used.
+
+Time uses AssettoServer's formula (`SUN_ANGLE = 16 × (hour − 13)`), so night times like 23:30 work with WeatherFX on.
+
+## Install on Pelican (egg + Docker image), recommended
+
+The egg runs the Docker image `ghcr.io/sortifal/ac-server-control:latest`, which GitHub Actions builds on every push. **To update, restart the server**: Wings pulls the newest image when it starts.
+
+1. **Import the egg:** Pelican *Admin area → Eggs → Import*. Paste the URL below, or upload `egg/egg-ac-server-control.json`:
+   `https://raw.githubusercontent.com/sortifal/ac-server-control/main/egg/egg-ac-server-control.json`
+2. **Create a server** with that egg. One port (e.g. 8090), 256 MB RAM, 0.5 CPU and 512 MB disk are enough.
+3. **Fill in the Startup variables.** The secret ones are hidden from regular users, so set them from *Admin area → Servers → (this server) → Startup*:
+   - **Public URL:** e.g. `https://ac.example.com`
+   - **Panel URL** and **AC server ID**
+   - **Client API key** (`pacc_…`, *Account → API Keys*) and **Application API key** (`papp_…`, *Admin area → API Keys*, read access to Users + Servers)
+   - **Discord client ID / secret:** the same app as your panel login. Add `<Public URL>/auth/discord/callback` to its redirects.
+   - **AC HTTP URL:** `http://<node-ip>:8081`
+4. **Start it.** The console shows `AC Server Control <version>` and then `listening on port …`.
+5. **HTTPS:** point your domain at `http://<node-ip>:<port>` with your reverse proxy or a Cloudflare Tunnel, and keep **Behind reverse proxy = 1**.
+
+Your scenarios, audit log and settings are stored in the server's `data/` folder, so they survive updates and reinstalls.
+
+### Updating
+
+| You want | Do this |
+|---|---|
+| The newest version | Restart the server in Pelican |
+| A fixed version | Server *Startup → Docker image* → set e.g. `ghcr.io/sortifal/ac-server-control:1.1` (allowed if you add it to the egg's image list) |
+| The egg's new variables | Re-import the egg (Pelican can also use the egg's update URL) |
+
+The running version is shown at the bottom of the sidebar.
+
+## Run with Docker (without Pelican's egg)
+
+```bash
+cp .env.example .env   # fill it in
+docker compose up -d   # uses ghcr.io/sortifal/ac-server-control:latest
+docker compose pull && docker compose up -d   # update
+```
+
+## Releasing (maintainers)
+
+- Every push to `main` publishes `:latest` and `:sha-<commit>`.
+- A tag `v1.2.0` publishes `:1.2.0` and `:1.2`: `git tag v1.2.0 && git push --tags`
+- After the **first** build, open the package on GitHub (*Profile → Packages → ac-server-control → Package settings*) and set its visibility to **Public**, so Wings can pull it without credentials.
+- The egg is generated: `python3 tools/build-egg.py`
+
+## Admin login (Discord, through Pelican)
+
+Admins click **Sign in with Discord**, which is the same login as your Pelican panel. The web UI then asks Pelican whether that person may get in:
+
+1. Discord returns the user's Discord ID and verified e-mail.
+2. Using the Pelican **Application API**, the app finds the Pelican user. It matches the linked Discord account first, then the e-mail.
+3. Access is granted to **Pelican root admins**, the **server owner**, and **subusers** of the AC server who have the `control.restart` permission (change it with `ADMIN_REQUIRED_PERMISSION`).
+4. Access is re-checked every 10 minutes. Remove someone as a subuser in Pelican and they are logged out of the web UI too.
+
+Every admin action is logged under "Admin activity" with the Discord and Pelican name: logins, applies, power actions, scenario edits and settings changes.
+
+**Setup**
+
+- **Discord app:** go to discord.com/developers → *OAuth2*. Add the redirect `https://<your web UI>/auth/discord/callback`. You can reuse the Discord app Pelican already uses, just add this redirect.
+- **Pelican Application API key:** in the Pelican *Admin area → API Keys*, create a key with **read** access to *Users* and *Servers*.
+- Fill `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, `PUBLIC_URL` and `PELICAN_APP_API_KEY` in `.env`.
+- Leave `ADMIN_PASSWORD` empty so only Discord works, or set it as an emergency fallback.
+- If a Pelican user's e-mail differs from their Discord e-mail and the link isn't visible through the API, add their Discord ID to `ADMIN_DISCORD_IDS`.
+
+Every page requires login.
+
+## Things to check on your AC server's egg
+
+- **Startup variables.** Some AC eggs rewrite `server_cfg.ini` from startup variables on every start. `MAX_CLIENTS` is kept in sync automatically when a scenario is applied, as long as it's user-editable in the egg. Diagnostics flags any other variable that could overwrite the scenario (track, cars, time, weather).
+- **Content.** Every car and track used must exist on the server under `content/`, including Shutoko's `ai/fast_lane.aip`. Players also need the same mods plus CSP.
+- **Pit boxes.** Player slots plus traffic slots must fit within the track's pit count. Shutoko has plenty.
+
+## Running without Pelican
+
+Leave `PELICAN_URL` empty and set `LOCAL_SERVER_DIR=/path/to/AssettoServer`, plus `LOCAL_RESTART_CMD` (e.g. `systemctl restart assettoserver`). The command receives `AC_SIGNAL=start|stop|restart|kill`.
+
+## Files
+
+```
+server.js          HTTP server, API, login, apply logic
+lib/backends.js    Pelican Client API + local folder backends
+lib/acconfig.js    INI/YAML patchers, entry list generator, validation
+lib/content.js     scans content/tracks + content/cars, finds AI splines
+lib/store.js       data/state.json (scenarios, history, audit log, settings)
+public/            admin dashboard
+docker/            image entrypoint (Pelican/Wings compatible)
+egg/               Pelican egg (generated by tools/build-egg.py)
+.github/workflows/ image build → ghcr.io
+```

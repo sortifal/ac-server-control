@@ -187,6 +187,12 @@ async function applyScenario(id, by) {
 }
 
 // ---------------- routing ----------------
+// Count scanner probes instead of logging each one
+let probes = 0, probeTimer = null;
+function probe(req) {
+  probes++;
+  if (!probeTimer) probeTimer = setTimeout(() => { log(`Blocked ${probes} scanner request(s) (e.g. ${req.url.slice(0, 60)})`); probes = 0; probeTimer = null; }, 60000);
+}
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 function serveStatic(req, res, pathname) {
@@ -232,8 +238,11 @@ function sanitizeScenario(b, existing = {}) {
 }
 
 async function route(req, res) {
-  const url = new URL(req.url, 'http://x');
+  // Reject malformed or path-traversal requests (internet scanners probe for .env, ../ etc.)
+  let url;
+  try { url = new URL(req.url.replace(/^\/+/, '/'), 'http://x'); } catch { return send(res, 400, 'Bad request'); }
   const p = url.pathname;
+  if (/(^|\/)\.|%2e|%2f|%5c|\\/i.test(p)) { probe(req); return send(res, 404, 'Not found'); }
   const m = req.method;
 
   // ----- Discord login (same provider as Pelican) -----

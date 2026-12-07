@@ -125,7 +125,9 @@
         </div>
         <div class="uplist" id="uploads"></div>
       </div>
-      <div class="box"><h3>Tracks</h3><table><thead><tr><th>Track</th><th>Layout</th><th>AI spline (traffic)</th></tr></thead><tbody id="tracks"></tbody></table></div>
+      <div class="box"><h3>Tracks <span class="r" id="trackCount"></span></h3>
+        <div class="tlist"><div class="trow th"><span><span class="caret"></span>Track</span><span>Layouts</span><span>AI spline (traffic)</span></div><div id="tracks"></div></div>
+      </div>
       <div class="box"><h3>Cars <span class="r" id="carCount"></span></h3><div class="chips" id="cars"></div></div>
       <div class="box">
         <h3>Settings</h3>
@@ -157,6 +159,7 @@
 <script src="/app.js"></script>
 <script>
 let O = null, nowField = null;
+const openTracks = new Set();
 const $ = id => document.getElementById(id);
 const fmtBytes = b => b == null ? '—' : b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : (b / 1048576).toFixed(0) + ' MB';
 const fmtUp = ms => { if (!ms) return '—'; const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
@@ -274,7 +277,24 @@ function renderAll() {
   // content
   const c = O.content;
   $('scanAt').textContent = c ? 'scanned ' + when(Date.parse(c.scannedAt)) : 'not scanned';
-  $('tracks').innerHTML = c ? c.tracks.flatMap(t => t.layouts.map((lay, i) => `<tr><td>${i === 0 ? esc(t.id) + (t.csp ? ' <span class="badge">csp/</span>' : '') : ''}</td><td>${lay.id ? esc(lay.id) : '<span class="muted">default</span>'}</td><td>${lay.aiSpline ? `<span class="status"><span class="dot ok"></span>found, ${esc(lay.aiAt)}</span>` : '<span class="status"><span class="dot bad"></span>missing</span>'}</td></tr>`)).join('') || '<tr><td class="muted">No tracks found.</td></tr>' : '<tr><td class="muted">Not scanned yet.</td></tr>';
+  // one row per track; tracks with several layouts open into a list
+  const aiCell = l => l.aiSpline ? `<span class="status"><span class="dot ok"></span>found, ${esc(l.aiAt)}</span>` : '<span class="status"><span class="dot bad"></span>missing</span>';
+  $('trackCount').textContent = c ? c.tracks.length + ' tracks' : '';
+  $('tracks').innerHTML = !c ? '<div class="empty">Not scanned yet.</div>' : !c.tracks.length ? '<div class="empty">No tracks found.</div>' : c.tracks.map(t => {
+    const name = esc(t.id) + (t.csp ? ' <span class="badge">csp/</span>' : '');
+    if (t.layouts.length === 1) {
+      const l = t.layouts[0];
+      return `<div class="trow"><span><span class="caret"></span>${name}</span><span class="${l.id ? '' : 'muted'}">${l.id ? esc(l.id) : 'default'}</span>${aiCell(l)}</div>`;
+    }
+    const withAi = t.layouts.filter(l => l.aiSpline).length, all = t.layouts.length, open = openTracks.has(t.id);
+    const summary = withAi === all ? `<span class="status"><span class="dot ok"></span>all ${all} layouts</span>`
+      : withAi === 0 ? '<span class="status"><span class="dot bad"></span>missing on all</span>'
+      : `<span class="status"><span class="dot warn"></span>${withAi} of ${all} layouts</span>`;
+    return `<div class="tgroup ${open ? 'open' : ''}">
+      <button class="trow tsum" data-track="${esc(t.id)}" aria-expanded="${open}"><span><span class="caret">${open ? '▾' : '▸'}</span>${name}</span><span>${all} layouts</span>${summary}</button>
+      ${open ? t.layouts.map(l => `<div class="trow tsub"><span></span><span class="${l.id ? '' : 'muted'}">${l.id ? esc(l.id) : 'default'}</span>${aiCell(l)}</div>`).join('') : ''}
+    </div>`;
+  }).join('');
   $('cars').innerHTML = c ? c.cars.map(x => `<span class="chip">${esc(x)}</span>`).join('') || '<span class="muted">No cars found.</span>' : '<span class="muted">Not scanned yet.</span>';
   $('carCount').textContent = c ? c.cars.length + ' cars' : '';
   if (document.activeElement !== $('s-defaultCspVersion')) $('s-defaultCspVersion').value = O.settings.defaultCspVersion || '';
@@ -422,6 +442,10 @@ $('folderIn').onchange = async e => {
   const root = files[0].webkitRelativePath.split('/')[0];
   await uploadFolder(root, files.map(f => ({ path: f.webkitRelativePath, file: f })));
 };
+$('tracks').addEventListener('click', e => {
+  const b = e.target.closest('[data-track]'); if (!b) return;
+  const id = b.dataset.track; openTracks.has(id) ? openTracks.delete(id) : openTracks.add(id); renderAll();
+});
 $('uploads').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   const j = jobs.find(x => x.id === (b.dataset.install || b.dataset.discard));

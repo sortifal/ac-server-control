@@ -76,6 +76,17 @@ body{min-height:100vh}
 .stick{position:sticky;bottom:-26px;background:var(--bg);padding:var(--space-14) 0;border-top:1px solid var(--line-2);display:flex;gap:var(--space-8);justify-content:flex-end;margin-top:var(--space-10)}
 .check{display:flex;align-items:center;gap:var(--space-8);font-size:13px;color:var(--fg-2);margin-top:var(--space-10)}
 
+/* ---------- track list (multi-layout tracks fold open) ---------- */
+.trow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:var(--space-14);align-items:center;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;width:100%;text-align:left}
+.trow.th{font:11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--fg-4)}
+button.trow{appearance:none;background:none;border:0;border-bottom:1px solid var(--line);color:var(--fg);font:14px var(--font-sans);cursor:pointer}
+button.trow:hover{background:var(--bg-2)}
+.caret{display:inline-block;width:16px;font:11px var(--font-mono);color:var(--fg-3)}
+.tsub{padding-left:0;color:var(--fg-2)}
+.tsub > span:nth-child(2){padding-left:16px}
+.tgroup.open .tsum{border-bottom-color:var(--line)}
+#tracks > .trow:last-child,#tracks > .tgroup:last-child > .trow:last-child{border-bottom:0}
+
 /* ---------- content uploads ---------- */
 .drop{position:relative;min-height:150px;border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;transition:border-color .12s}
 .drop.over{border-color:var(--fg)}

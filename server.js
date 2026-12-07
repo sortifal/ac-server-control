@@ -148,7 +148,9 @@ async function syncStartupVariables(after) {
 async function readCfg() {
   const read = f => backend.read(f).catch(e => { if (e.code === 'ENOENT') return ''; throw e; });
   const [serverCfg, extraCfg, entryList] = await Promise.all([read('cfg/server_cfg.ini'), read('cfg/extra_cfg.yml'), read('cfg/entry_list.ini')]);
-  return { serverCfg, extraCfg, entryList };
+  // optional: Pelican answers 500 for a missing file, so any error means "not there"
+  const trackParams = await backend.read('cfg/data_track_params.ini').catch(() => '');
+  return { serverCfg, extraCfg, entryList, trackParams };
 }
 async function render(sc) {
   const files = await readCfg();
@@ -173,6 +175,10 @@ async function applyScenario(id, by) {
     await backend.write('cfg/server_cfg.ini', after.serverCfg);
     await backend.write('cfg/extra_cfg.yml', after.extraCfg);
     await backend.write('cfg/entry_list.ini', after.entryList);
+    if (after.trackParams) {
+      await backend.write('cfg/webui-backup/data_track_params.ini', before.trackParams);
+      await backend.write('cfg/data_track_params.ini', after.trackParams);
+    }
     await syncStartupVariables(after);
     await backend.power('restart');
     const st = S();
@@ -350,7 +356,9 @@ async function route(req, res) {
   }
   if ((mm = p.match(/^\/api\/admin\/scenarios\/([\w-]+)\/apply$/)) && m === 'POST') {
     const summary = await applyScenario(mm[1], admin.name);
-    audit(admin, `applied scenario "${(st.scenarios.find(x => x.id === mm[1]) || {}).name}"`);
+    const scn = st.scenarios.find(x => x.id === mm[1]) || {};
+    audit(admin, `applied scenario "${scn.name}"` + (summary.trackParams === 'added' ? ` (added ${scn.track} to data_track_params.ini)`
+      : summary.trackParams === 'missing' ? ` (no track params for ${scn.track}: time may drift between players)` : ''));
     return send(res, 200, { ok: true, summary });
   }
   if (p === '/api/admin/power' && m === 'POST') {

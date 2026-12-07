@@ -1,0 +1,87 @@
+/* SRT-B&W — ambient ASCII fields. window.SRTBW.ascii(el, {mode, speed, ramp}) · SRTBW.asciiAuto() mounts every [data-ascii]. No dependencies. */
+(function () {
+  var RAMP = " .:-=+*#%@";
+  function hash(x, y) { var s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }
+  function noise(x, y) {
+    var xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+    var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    var a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  var FIELDS = {
+    wave: function (x, y, t) { return (Math.sin(x * 0.12 + t * 1.1) + Math.sin(y * 0.22 - t * 0.8) + Math.sin((x + y) * 0.07 + t * 0.5)) / 6 + 0.5; },
+    noise: function (x, y, t) { var v = noise(x * 0.08 + t * 0.3, y * 0.14 - t * 0.15) * 0.7 + noise(x * 0.2 - t * 0.2, y * 0.35 + t * 0.1) * 0.3; return v * v * 1.5; },
+    orbit: function (x, y, t, s) {
+      var dx = (x - s.cols / 2) / s.cols * 2, dy = (y - s.rows / 2) / s.rows * 2;
+      var r = Math.sqrt(dx * dx + dy * dy), a = Math.atan2(dy, dx);
+      return (0.5 + 0.5 * Math.sin(r * 14 - t * 2 + Math.sin(a * 3 + t) * 1.2)) * Math.max(0, 1 - r * 0.85);
+    },
+    rain: function (x, y, t, s) { var d = s.drops[x] - y, len = s.rows * 0.6; if (d < 0 || d >= len) return 0; var v = 1 - d / len; return v * v; }
+  };
+
+  function ascii(el, o) {
+    o = o || {};
+    var mode = o.mode || el.getAttribute("data-ascii") || "wave";
+    var speed = +(o.speed || el.getAttribute("data-speed") || 1);
+    var ramp = o.ramp || el.getAttribute("data-ramp") || RAMP;
+    var pre = document.createElement("pre");
+    pre.className = "ascii-pre"; pre.setAttribute("aria-hidden", "true");
+    el.appendChild(pre);
+    var s = { cols: 1, rows: 1, drops: [] }, t = 0, raf = 0, last = 0, visible = true;
+    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    function measure() {
+      var cs = getComputedStyle(pre), fs = parseFloat(cs.fontSize) || 12;
+      var lh = parseFloat(cs.lineHeight) || fs * 1.2;
+      s.cols = Math.max(1, Math.ceil(el.clientWidth / (fs * 0.6)) + 1);
+      s.rows = Math.max(1, Math.ceil(el.clientHeight / lh) + 1);
+      s.drops = [];
+      for (var i = 0; i < s.cols; i++) s.drops.push(Math.random() * s.rows * 2 - s.rows);
+    }
+    function draw() {
+      var f = FIELDS[mode] || FIELDS.wave, n = ramp.length - 1, out = new Array(s.rows), x, y, v, line;
+      for (y = 0; y < s.rows; y++) {
+        line = "";
+        for (x = 0; x < s.cols; x++) { v = f(x, y, t, s); v = v < 0 ? 0 : v > 1 ? 1 : v; line += ramp.charAt(Math.round(v * n)); }
+        out[y] = line;
+      }
+      pre.textContent = out.join("\n");
+    }
+    function tick(now) {
+      raf = requestAnimationFrame(tick);
+      if (now - last < 50) return;               // ~20 fps is plenty for text
+      var dt = Math.min((now - last) / 1000, 0.1); last = now;
+      t += dt * speed;
+      if (mode === "rain") for (var i = 0; i < s.cols; i++) {
+        s.drops[i] += dt * speed * (8 + hash(i, 0) * 14);
+        if (s.drops[i] - s.rows * 0.6 > s.rows) s.drops[i] = -Math.random() * s.rows;
+      }
+      draw();
+    }
+    function start() { if (!raf && !reduce && visible && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+    function stop() { cancelAnimationFrame(raf); raf = 0; }
+
+    measure(); draw();
+    var ro = window.ResizeObserver ? new ResizeObserver(function () { measure(); draw(); }) : null;
+    if (ro) ro.observe(el);
+    var io = window.IntersectionObserver ? new IntersectionObserver(function (e) { visible = e[0].isIntersecting; visible ? start() : stop(); }) : null;
+    if (io) io.observe(el);
+    function onVis() { document.hidden ? stop() : start(); }
+    document.addEventListener("visibilitychange", onVis);
+    start();
+
+    return {
+      setMode: function (m) { mode = m; measure(); draw(); },
+      setSpeed: function (v) { speed = +v; },
+      destroy: function () { stop(); if (ro) ro.disconnect(); if (io) io.disconnect(); document.removeEventListener("visibilitychange", onVis); pre.remove(); }
+    };
+  }
+  function asciiAuto(root) {
+    var els = (root || document).querySelectorAll("[data-ascii]");
+    for (var i = 0; i < els.length; i++) if (!els[i].__ascii) els[i].__ascii = ascii(els[i]);
+  }
+  window.SRTBW = window.SRTBW || {};
+  window.SRTBW.ascii = ascii;
+  window.SRTBW.asciiAuto = asciiAuto;
+  window.SRTBW.asciiModes = ["wave", "noise", "orbit", "rain"];
+})();

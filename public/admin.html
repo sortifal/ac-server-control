@@ -1,156 +1,53 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0b0b">
 <title>Admin Panel</title>
-<link rel="stylesheet" href="/common.css">
-<style>
-  body{min-height:100vh}
-  /* login */
-  .login-wrap{min-height:100vh;display:none;align-items:center;justify-content:center;padding:20px}
-  .login{width:100%;max-width:420px;padding:32px;border:1px solid var(--line);display:flex;flex-direction:column;gap:16px}
-  .login h1{font-size:28px;letter-spacing:-.015em;line-height:1.15}.login h1 span{display:block;color:var(--fg-3)}
-  .btn.discord{height:38px;justify-content:center;background:#fff;color:#000;border-color:#fff}
-  .btn.discord:hover{background:var(--fg)}
-
-  /* shell */
-  .shell{display:none;grid-template-columns:232px 1fr;min-height:100vh}
-  .side{position:sticky;top:0;height:100vh;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:22px 0}
-  .side .brand{padding:0 22px 22px;border-bottom:1px solid var(--line)}
-  .side .brand .kicker{margin-top:8px}
-  .side nav{display:flex;flex-direction:column;padding:14px 10px;gap:2px}
-  .side nav a{display:flex;align-items:center;gap:12px;padding:9px 12px;font-size:14px;color:var(--fg-2);cursor:pointer;border:1px solid transparent}
-  .side nav a .n{font:11px var(--mono);color:var(--fg-4)}
-  .side nav a:hover{color:var(--fg)}
-  .side nav a.on{color:var(--fg);border-color:var(--line-2);background:var(--bg-2)}
-  .side nav a.on .n{color:var(--fg-2)}
-  .side .foot{margin-top:auto;padding:16px 22px 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:14px}
-  .me{display:flex;align-items:center;gap:10px;font-size:13px;line-height:1.25;min-width:0}
-  .me img{width:28px;height:28px;border-radius:50%}
-  .me .av{width:28px;height:28px;border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;font:12px var(--mono);color:var(--fg-2);flex:none}
-  .me small{display:block;font:11px var(--mono);color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .status{display:flex;align-items:center;gap:8px;font:12px var(--mono);color:var(--fg-2)}
-
-  .main{min-width:0;padding:0 36px 48px}
-  .topbar{display:flex;align-items:flex-end;gap:16px;padding:30px 0 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
-  .topbar h1{font-size:30px;letter-spacing:-.015em;line-height:1.15;margin-top:12px}.topbar h1 span{color:var(--fg-3)}
-  .tb-actions{display:flex;gap:8px;flex-wrap:wrap}
-
-  .panel{display:none} .panel.on{display:block}
-  .stats{display:grid;grid-template-columns:repeat(6,1fr);border-bottom:1px solid var(--line)}
-  .stat{padding:18px 16px 18px 0;border-right:1px solid var(--line);margin-right:16px}
-  .stat:last-child{border-right:0;margin-right:0}
-  .stat .lbl{display:block} .stat b{display:flex;align-items:center;gap:8px;font-weight:400;font-size:22px;letter-spacing:-.01em;margin-top:10px;white-space:nowrap}
-  .stat small{display:block;font:11px var(--mono);color:var(--fg-4);margin-top:4px}
-  .meter{height:2px;background:var(--line-2);margin-top:10px;position:relative}.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--fg)}
-
-  .cols{display:grid;grid-template-columns:340px 1fr;gap:40px;align-items:start}
-  .box{padding:22px 0;border-bottom:1px solid var(--line)}
-  .box:last-child{border-bottom:0}
-  .box h3{display:flex;align-items:baseline;gap:10px;font-size:20px;letter-spacing:-.01em;margin-bottom:14px}
-  .box h3 .n{font:12px var(--mono);color:var(--fg-4)}
-  .box h3 .r{margin-left:auto}
-
-  .preview{position:relative;aspect-ratio:4/3;border:1px solid var(--line);overflow:hidden;background:var(--bg-3)}
-  .preview .bgx{position:absolute;inset:-20px;filter:blur(6px)}
-  .preview .road{position:absolute;left:0;right:0;bottom:34%;height:22px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.6) 0 22px,transparent 22px 46px) center/100% 2px no-repeat,rgba(0,0,0,.35)}
-  .preview .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.72))}
-  .preview .content{position:absolute;inset:0;padding:18px;display:flex;flex-direction:column;justify-content:space-between}
-  .preview .big{font:500 44px/1 var(--display);letter-spacing:-.03em}
-  .preview .wx{font-size:28px}
-  .preview .name{font-size:20px;letter-spacing:-.01em}
-  .dl{display:grid;grid-template-columns:110px 1fr;border-top:1px solid var(--line);margin-top:12px}
-  .dl dt,.dl dd{margin:0;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
-  .dl dt{font:11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--fg-4);padding-top:10px}
-  .dl dd{color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .connect{display:flex;gap:8px;margin-top:14px}
-
-  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
-  .tile{aspect-ratio:16/9}
-  .tile .cap{right:7px;display:flex;justify-content:space-between;gap:6px}
-  .tile .cap b{font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tile .tm{position:absolute;left:7px;top:6px;font:11px var(--mono);color:#fff;text-shadow:0 1px 3px #000}
-  .tile .run{position:absolute;right:6px;top:6px;font:9px/9px var(--mono);letter-spacing:.1em;text-transform:uppercase;background:#fff;color:#000;padding:3px 4px}
-  .tile.bad{cursor:not-allowed} .tile.bad .cap{color:var(--err)}
-
-  input,select,textarea{width:100%;background:var(--bg-2);border:1px solid var(--line-2);color:var(--fg);padding:8px 10px;font:14px var(--sans);outline:none}
-  input:focus,select:focus,textarea:focus{border-color:var(--fg-3)}
-  input[type=checkbox]{width:14px;height:14px;accent-color:#fff} input[type=color]{padding:2px;height:36px;cursor:pointer}
-  textarea{font:12px/1.6 var(--mono);min-height:90px}
-  label{display:flex;flex-direction:column;gap:6px;font:11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--fg-4)}
-  label.inline{flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font:14px var(--sans);color:var(--fg)}
-  .hint{font:12px var(--sans);letter-spacing:0;text-transform:none;color:var(--fg-4)}
-  .row{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-  table{width:100%;border-collapse:collapse;font-size:14px} td,th{padding:9px 12px 9px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-  th{font:11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--fg-4);font-weight:400}
-  td.muted,td .muted{color:var(--fg-3)} td.t{font:12px var(--mono);color:var(--fg-3);white-space:nowrap;width:1%}
-  tbody tr:last-child td{border-bottom:0}
-  .sclist{border-top:1px solid var(--line)}
-  .scrow{display:grid;grid-template-columns:82px 1fr auto;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
-  .scrow .thumb .img{position:absolute;inset:0;filter:grayscale(.9) brightness(.55)} .scrow.cur .thumb{border-color:#fff} .scrow.cur .thumb .img{filter:none}
-  .scrow .thumb .t{position:absolute;left:6px;bottom:4px;font:11px var(--mono);color:#fff;text-shadow:0 1px 3px #000}
-  .scrow h4{font-size:15px;line-height:18.75px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  .scrow .sub{font-size:12px;color:var(--fg-3);margin-top:3px}
-  .actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center}
-  .err{color:var(--err);font-size:13px} .warnt{color:var(--warn);font-size:13px}
-  .drawer{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;z-index:50}
-  .drawer.on{display:block}
-  .drawer .sheet{position:absolute;right:0;top:0;bottom:0;width:min(780px,100%);background:var(--bg);border-left:1px solid var(--line-2);overflow:auto;padding:26px 28px}
-  .sheet h2{font-size:26px;letter-spacing:-.015em;margin-bottom:6px}
-  .group{padding:18px 0;border-bottom:1px solid var(--line)}
-  .group > .gt{display:flex;gap:10px;align-items:baseline;font-size:17px;margin-bottom:12px}
-  .group > .gt .n{font:12px var(--mono);color:var(--fg-4)}
-  .carlist{display:grid;gap:6px;margin-bottom:10px}
-  .carrow{display:grid;grid-template-columns:1fr 1fr 74px 30px;gap:6px}
-  .stick{position:sticky;bottom:-26px;background:var(--bg);padding:14px 0;border-top:1px solid var(--line-2);display:flex;gap:8px;justify-content:flex-end;margin-top:10px}
-  pre{background:var(--bg-2);border:1px solid var(--line);padding:12px;overflow:auto;max-height:340px;font:12px/1.6 var(--mono);margin:8px 0 18px;color:var(--fg-2)}
-  .ok{color:var(--ok)} .bad{color:var(--err)}
-  .badge{font:10px/10px var(--mono);letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--line-2);padding:3px 5px;color:var(--fg-2)}
-  .badge.g{color:var(--ok);border-color:rgba(61,220,132,.35)} .badge.r{color:var(--err);border-color:rgba(255,107,107,.35)}
-  .chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font:12px var(--mono);border:1px solid var(--line-2);padding:4px 8px;color:var(--fg-2)}
-  .empty{color:var(--fg-3);font-size:14px;padding:6px 0}
-  .burger{display:none}
-  @media(max-width:1200px){.stats{grid-template-columns:repeat(3,1fr)}.stat:nth-child(3n){border-right:0;margin-right:0}.stat:nth-child(-n+3){border-bottom:1px solid var(--line)}}
-  @media(max-width:1000px){.cols{grid-template-columns:1fr}}
-  @media(max-width:760px){.shell{grid-template-columns:1fr}.side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:14px 0}.side nav{flex-direction:row;overflow-x:auto}.side .foot{display:none}.main{padding:0 18px 40px}.stats{grid-template-columns:repeat(2,1fr)}.stat,.stat:nth-child(3n){border-right:1px solid var(--line);margin-right:16px;border-bottom:1px solid var(--line)}.stat:nth-child(2n){border-right:0;margin-right:0}}
-</style>
+<script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('srtbw-theme') || 'dark'); } catch (e) {}</script>
+<link rel="stylesheet" href="/srtbw/tokens.css">
+<link rel="stylesheet" href="/srtbw/bundle.css">
+<link rel="stylesheet" href="/app.css">
 </head>
 <body>
-<div class="login-wrap" id="login">
-  <div class="login">
-    <p class="kicker">Admin Panel</p>
-    <h1>Admin panel<span>Sign in with Pelican.</span></h1>
-    <p class="sec-p" style="margin:0">Use the Discord account linked to your Pelican panel. You get in if your Pelican account has access to the Assetto Corsa server.</p>
-    <div class="err" id="loginErr" style="display:none"></div>
-    <a class="btn discord" id="discordBtn" href="/auth/discord" style="display:none">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.3 18.3 0 0 0-5.5 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.9-9.7-3.6-13.7zM8.5 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm7 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>
-      Continue with Discord ▸</a>
-    <div id="pwBox" style="display:none;flex-direction:column;gap:10px">
-      <div class="lbl" style="text-align:center">or emergency password</div>
-      <input type="password" id="pw" placeholder="Admin password">
-      <button class="btn" id="loginBtn" style="justify-content:center">Log in</button>
-    </div>
-    <div class="muted" id="noLogin" style="display:none">No login method is configured. Set the Discord variables in <code>.env</code>.</div>
+
+<!-- sign-in: ASCII field in the empty space, card on the side -->
+<div class="signin" id="login">
+  <div class="ascii fade" data-ascii="orbit" data-speed="0.6"></div>
+  <div class="side-card">
+    <form class="login" onsubmit="return false">
+      <span class="kicker">Admin panel</span>
+      <h1>Sign in with Pelican.<span>Server admins only.</span></h1>
+      <div class="msg err" id="loginErr" style="display:none"></div>
+      <a class="btn primary noarrow wide" id="discordBtn" href="/auth/discord" style="display:none">Continue with Discord</a>
+      <div id="pwBox" style="display:none;flex-direction:column;gap:var(--space-10)">
+        <label>Emergency password<input type="password" id="pw" autocomplete="current-password"></label>
+        <button class="btn" id="loginBtn" type="submit">Log in</button>
+      </div>
+      <p class="sec-p" id="noLogin" style="display:none;margin:0">No sign-in method is set. Add the Discord variables in the server's Startup tab.</p>
+    </form>
   </div>
 </div>
 
 <div class="shell" id="app">
   <aside class="side">
-    <div class="brand"><div class="wordmark" id="wordmark">@server</div><p class="kicker">Admin Panel</p></div>
+    <div class="brand"><div class="wordmark" id="wordmark">@server</div><div class="kicker">Admin panel</div></div>
     <nav id="nav">
       <a class="on" data-tab="overview"><span class="n">01</span>Overview</a>
       <a data-tab="scen"><span class="n">02</span>Scenarios</a>
       <a data-tab="content"><span class="n">03</span>Content</a>
-      <a data-tab="activity"><span class="n">04</span>Log</a>
-      <a data-tab="diag"><span class="n">05</span>Healthcheck</a>
+      <a data-tab="log"><span class="n">04</span>Log</a>
+      <a data-tab="health"><span class="n">05</span>Healthcheck</a>
     </nav>
     <div class="foot">
       <span class="status" id="sideStatus"></span>
       <span class="me" id="me"></span>
-      <button class="act" id="logout" style="padding:0;text-align:left">log out</button>
-      <span class="lbl" id="version" style="letter-spacing:.06em;text-transform:none"></span>
+      <div class="acts">
+        <button class="act" id="logout">log out</button>
+        <button class="act" id="theme"></button>
+      </div>
+      <span class="version" id="version"></span>
     </div>
   </aside>
 
@@ -158,36 +55,34 @@
     <!-- 01 overview -->
     <section class="panel on" id="p-overview">
       <div class="topbar">
-        <div><p class="kicker">Overview</p><h1>Dashboard</h1></div>
+        <h1>Overview</h1>
         <div class="spacer"></div>
         <div class="tb-actions">
-          <button class="btn primary noarrow" data-power="start">Start</button>
+          <button class="btn" data-power="start">Start</button>
           <button class="btn" data-power="restart">Restart</button>
           <button class="btn danger" data-power="stop">Stop</button>
         </div>
       </div>
-      <div class="stats" id="stats"></div>
+      <div class="stats six" id="stats"></div>
       <div class="cols">
-        <div>
-          <div class="box">
-            <h3><span class="n">01</span>Now running</h3>
-            <div class="preview"><div class="bgx" id="pvBg"></div><div class="road"></div><div class="shade"></div>
-              <div class="content">
-                <div style="display:flex;justify-content:space-between"><span class="big" id="pvTime"></span><span class="wx" id="pvWx"></span></div>
-                <div class="name" id="pvName"></div>
-              </div>
+        <div class="box">
+          <h3>Now running</h3>
+          <div class="now ascii fade" id="now" data-speed="0.5">
+            <div class="content">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start"><span class="figure" id="nowTime"></span><span class="wx" id="nowWx"></span></div>
+              <div class="name" id="nowName"></div>
             </div>
-            <dl class="dl" id="pvDl"></dl>
-            <div class="connect" id="connect"></div>
           </div>
+          <dl class="dl" id="nowDl"></dl>
+          <div class="connect" id="connect"></div>
         </div>
         <div>
           <div class="box">
-            <h3><span class="n">02</span>Quick switch <span class="lbl r">click to load · server restarts</span></h3>
+            <h3>Quick switch <span class="r">click to apply · server restarts</span></h3>
             <div class="tiles" id="tiles"></div>
           </div>
           <div class="box">
-            <h3><span class="n">03</span>Recent activity <button class="act r" data-goto="activity">view all</button></h3>
+            <h3>Recent activity <button class="act r" data-goto="log">view all</button></h3>
             <table><tbody id="recent"></tbody></table>
           </div>
         </div>
@@ -197,10 +92,10 @@
     <!-- 02 scenarios -->
     <section class="panel" id="p-scen">
       <div class="topbar">
-        <div><p class="kicker">Scenarios</p><h1>Maps &amp; presets</h1></div>
+        <h1>Scenarios</h1>
         <div class="spacer"></div>
         <div class="tb-actions">
-          <button class="btn" id="importSc" title="Create a scenario from the server's current cfg files">Import current setup</button>
+          <button class="btn" id="importSc">Import current setup</button>
           <button class="btn primary" id="newSc">New scenario</button>
         </div>
       </div>
@@ -210,54 +105,64 @@
     <!-- 03 content -->
     <section class="panel" id="p-content">
       <div class="topbar">
-        <div><p class="kicker">Content</p><h1>Tracks &amp; cars</h1></div>
+        <h1>Content</h1>
         <div class="spacer"></div>
-        <span class="lbl" id="scanAt"></span>
-        <button class="btn primary" id="scan">Scan server content</button>
+        <div class="tb-actions"><span class="lbl" id="scanAt"></span><button class="btn primary" id="scan">Scan server content</button></div>
       </div>
-      <div class="box"><h3><span class="n">01</span>Tracks</h3><table><thead><tr><th>Track</th><th>Layout</th><th>AI spline (traffic)</th></tr></thead><tbody id="tracks"></tbody></table></div>
-      <div class="box"><h3><span class="n">02</span>Cars <span class="lbl r" id="carCount"></span></h3><div class="chips" id="cars"></div></div>
+      <div class="box"><h3>Tracks</h3><table><thead><tr><th>Track</th><th>Layout</th><th>AI spline (traffic)</th></tr></thead><tbody id="tracks"></tbody></table></div>
+      <div class="box"><h3>Cars <span class="r" id="carCount"></span></h3><div class="chips" id="cars"></div></div>
       <div class="box">
-        <h3><span class="n">03</span>Settings</h3>
+        <h3>Settings</h3>
         <div class="row" style="max-width:520px">
           <label>CSP version for csp/ tracks<input id="s-defaultCspVersion"><span class="hint">Only for tracks in content/tracks/csp/. Not needed for SRP 0.9.4.</span></label>
         </div>
-        <div style="margin-top:14px"><button class="btn" id="saveSettings">Save</button></div>
+        <div style="margin-top:var(--space-14)"><button class="btn" id="saveSettings">Save</button></div>
       </div>
     </section>
 
-    <!-- 04 activity -->
-    <section class="panel" id="p-activity">
-      <div class="topbar"><div><p class="kicker">Log</p><h1>Log</h1></div></div>
-      <div class="box"><h3><span class="n">01</span>Admin actions</h3><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody id="audit"></tbody></table></div>
-      <div class="box"><h3><span class="n">02</span>Scenario changes</h3><table><thead><tr><th>When</th><th>By</th><th>Scenario</th></tr></thead><tbody id="history"></tbody></table></div>
+    <!-- 04 log -->
+    <section class="panel" id="p-log">
+      <div class="topbar"><h1>Log</h1></div>
+      <div class="box"><h3>Admin actions</h3><table><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody id="audit"></tbody></table></div>
+      <div class="box"><h3>Scenario changes</h3><table><thead><tr><th>When</th><th>By</th><th>Scenario</th></tr></thead><tbody id="history"></tbody></table></div>
     </section>
 
-    <!-- 05 diagnostics -->
-    <section class="panel" id="p-diag">
-      <div class="topbar"><div><p class="kicker">Healthcheck</p><h1>Healthcheck</h1></div><div class="spacer"></div><button class="btn primary" id="runDiag">Run checks</button></div>
-      <div class="box"><table><tbody id="diag"><tr><td class="muted">Click "Run checks".</td></tr></tbody></table></div>
+    <!-- 05 healthcheck -->
+    <section class="panel" id="p-health">
+      <div class="topbar"><h1>Healthcheck</h1><div class="spacer"></div><button class="btn primary" id="runDiag">Run checks</button></div>
+      <div class="box"><table><tbody id="diag"><tr><td class="muted">Not run yet.</td></tr></tbody></table></div>
     </section>
   </main>
 </div>
 
 <div class="drawer" id="drawer"><div class="sheet" id="sheet"></div></div>
 
-<script src="/common.js"></script>
+<script src="/srtbw/bundle.js"></script>
+<script src="/app.js"></script>
 <script>
-let O = null;
+let O = null, nowField = null;
 const $ = id => document.getElementById(id);
 const fmtBytes = b => b == null ? '—' : b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : (b / 1048576).toFixed(0) + ' MB';
 const fmtUp = ms => { if (!ms) return '—'; const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
 const when = t => { const d = (Date.now() - t) / 1000; return d < 60 ? 'just now' : d < 3600 ? Math.floor(d / 60) + 'm ago' : d < 86400 ? Math.floor(d / 3600) + 'h ago' : new Date(t).toLocaleDateString(); };
+const dotMsg = (kind, text) => `<div class="msg"><span class="dot ${kind}"></span>${esc(text)}</div>`;
 
+// ---------- theme ----------
+function renderTheme() { $('theme').textContent = getTheme() === 'dark' ? 'light theme' : 'dark theme'; }
+$('theme').onclick = () => { setTheme(getTheme() === 'dark' ? 'light' : 'dark'); renderTheme(); };
+renderTheme();
+
+// ---------- sign-in ----------
 async function boot() {
-  try { O = await api('GET', '/api/admin/overview'); $('login').style.display = 'none'; $('app').style.display = 'grid'; renderAll(); }
-  catch (e) {
+  try {
+    O = await api('GET', '/api/admin/overview');
+    $('login').style.display = 'none'; $('app').style.display = 'grid'; renderAll();
+  } catch (e) {
     if (e.status !== 401) return toast(e.message, true);
-    $('login').style.display = 'flex'; $('app').style.display = 'none';
+    $('login').style.display = 'grid'; $('app').style.display = 'none';
+    SRTBW.asciiAuto($('login'));
     const err = new URLSearchParams(location.search).get('error');
-    if (err) { $('loginErr').textContent = err; $('loginErr').style.display = ''; history.replaceState(null, '', '/'); }
+    if (err) { $('loginErr').innerHTML = `<span class="dot bad"></span>${esc(err)}`; $('loginErr').style.display = 'flex'; history.replaceState(null, '', '/'); }
     const mth = await api('GET', '/api/auth/methods').catch(() => ({}));
     $('discordBtn').style.display = mth.discord ? 'flex' : 'none';
     $('pwBox').style.display = mth.password ? 'flex' : 'none';
@@ -265,108 +170,119 @@ async function boot() {
   }
 }
 $('loginBtn').onclick = async () => { try { await api('POST', '/api/admin/login', { password: $('pw').value }); boot(); } catch (e) { toast(e.message, true); } };
-$('pw').onkeydown = e => { if (e.key === 'Enter') $('loginBtn').click(); };
 $('logout').onclick = async () => { await api('POST', '/api/admin/logout'); location.href = '/'; };
+
+// ---------- navigation ----------
 function go(tab) {
+  if (!$('p-' + tab)) tab = 'overview';
   document.querySelectorAll('#nav a').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + tab));
   history.replaceState(null, '', '#' + tab);
 }
 document.querySelectorAll('#nav a').forEach(a => a.onclick = () => go(a.dataset.tab));
-if (location.hash) go(location.hash.slice(1));
+if (location.hash) go({ activity: 'log', diag: 'health' }[location.hash.slice(1)] || location.hash.slice(1));
 async function refresh() { O = await api('GET', '/api/admin/overview'); renderAll(); }
 function scName(id) { const s = O.scenarios.find(x => x.id === id); return s ? s.name : (id ? '(deleted)' : '—'); }
+const slots = s => s.playerCars.reduce((a, c) => a + c.count, 0);
+const aiSlots = s => s.traffic.enabled ? s.trafficCars.reduce((a, c) => a + c.count, 0) : 0;
+const trafficText = s => s.traffic.enabled ? `traffic ${s.traffic.maxAiTargetCount ?? 'default'} max, ${s.traffic.aiPerPlayerTargetCount ?? 'default'} per player` : 'no traffic';
+const shortName = n => String(n).replace(/^Shutoko · /, '');
 
 function renderAll() {
   const l = O.live || {}, cur = O.scenarios.find(s => s.id === O.currentScenarioId);
   const st = l.state || 'unknown', stDot = st === 'running' ? 'ok' : st === 'offline' ? 'bad' : 'warn';
+  const name = String(O.siteName || 'server');
+  $('wordmark').textContent = '@' + name.replace(/\s+/g, '_').toLowerCase();
+  document.title = name + ' · Admin Panel';
   $('version').textContent = O.version ? 'v ' + String(O.version).replace(/^main-(.{7}).*/, 'main·$1') : '';
-  $('wordmark').textContent = '@' + String(O.siteName || 'server').replace(/\s+/g, '').toLowerCase();
-  document.title = (O.siteName || 'Server') + ' · Admin Panel';
-  $('sideStatus').innerHTML = `<span class="dot ${stDot}"></span>${esc(st)}${l.online ? ` · ${esc(l.clients)}/${esc(l.maxClients)}` : ''}`;
+  $('sideStatus').innerHTML = `<span class="dot ${stDot}"></span>server ${esc(st)}${l.online ? ` · ${esc(l.clients)}/${esc(l.maxClients)}` : ''}`;
   const me = O.me || {};
   $('me').innerHTML = `${me.avatar ? `<img src="${esc(me.avatar)}" alt="">` : `<span class="av">${esc((me.name || '?')[0])}</span>`}<span style="min-width:0">${esc(me.name)}<small>${esc(me.role || '')}${me.pelican ? ' · ' + esc(me.pelican) : ''}</small></span>`;
-  document.querySelectorAll('[data-power=start]').forEach(b => b.disabled = st === 'running' || st === 'starting');
+  // one loud thing: Start is the primary action only when the server is off
+  document.querySelectorAll('[data-power=start]').forEach(b => { const off = st === 'offline'; b.disabled = st === 'running' || st === 'starting'; b.classList.toggle('primary', off); b.classList.toggle('noarrow', off); });
   document.querySelectorAll('[data-power=stop]').forEach(b => b.disabled = st === 'offline');
 
-  // stats
-  const memLimit = null;
+  // stats: every number has a label and a unit
+  const cpu = l.cpu != null ? Math.round(l.cpu) : null;
   $('stats').innerHTML = [
-    ['Status', `<span class="dot ${stDot}"></span>${esc(st)}`, O.backend === 'pelican' ? 'via Pelican' : 'local'],
-    ['Drivers', l.online ? `${l.clients}<span class="muted">/${l.maxClients}</span>` : '—', l.online ? 'connected now' : (l.online === false ? 'HTTP port unreachable' : 'set AC_HTTP_URL')],
-    ['CPU', l.cpu != null ? l.cpu.toFixed(0) + '%' : '—', l.cpu != null ? `<div class="meter"><i style="width:${Math.min(100, l.cpu / 2)}%"></i></div>` : ''],
+    ['Status', `<span class="dot ${stDot}"></span>${esc(st)}`, ''],
+    ['Drivers', l.online ? `${l.clients} / ${l.maxClients}` : '—', l.online ? '' : (l.online === false ? 'HTTP port unreachable' : 'AC HTTP URL not set'),
+      l.online && l.maxClients ? Math.round(l.clients / l.maxClients * 100) : null],
+    ['CPU', cpu != null ? cpu + '%' : '—', '', cpu],
     ['Memory', fmtBytes(l.memory), ''],
     ['Uptime', fmtUp(l.uptime), ''],
-    ['Network', l.rx != null ? `↓${fmtBytes(l.rx)}` : '—', l.tx != null ? `↑ ${fmtBytes(l.tx)}` : ''],
-  ].map(([k, v, sub]) => `<div class="stat"><span class="lbl">${k}</span><b>${v}</b>${sub ? (sub.startsWith('<div') ? sub : `<small>${sub}</small>`) : ''}</div>`).join('');
+    ['Network', l.rx != null ? `↓ ${fmtBytes(l.rx)}` : '—', l.tx != null ? `↑ ${fmtBytes(l.tx)}` : ''],
+  ].map(([k, v, sub, meter]) => `<div class="stat"><span class="lbl">${k}</span><b>${v}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${meter != null ? `<div class="meter"><i style="width:${Math.min(100, Math.max(0, meter))}%"></i></div>` : ''}</div>`).join('');
 
-  // now running
-  $('pvBg').style.background = cur ? skyFor(cur.time) : 'var(--bg-3)';
-  $('pvTime').textContent = cur ? cur.time : '';
-  $('pvWx').textContent = cur ? weatherIcon(cur.weatherType, cur.time) : '';
-  $('pvName').textContent = cur ? cur.name : 'No scenario applied yet';
-  $('pvDl').innerHTML = cur ? [
-    ['Track', cur.track], ['Layout', cur.layout || 'default'], ['Time', `${cur.time} · ×${cur.timeMult}`],
-    ['Weather', O.weatherTypes[cur.weatherType] || cur.weatherType],
-    ['Traffic', cur.traffic.enabled ? `${cur.traffic.maxAiTargetCount ?? 'default'} max · ${cur.traffic.aiPerPlayerTargetCount ?? 'default'}/player` : 'off'],
-    ['Slots', `${cur.playerCars.reduce((a, c) => a + c.count, 0)} players · ${cur.traffic.enabled ? cur.trafficCars.reduce((a, c) => a + c.count, 0) : 0} AI`],
+  // now running: ASCII field shaped by the weather
+  const mode = cur ? asciiModeFor(cur.weatherType) : 'orbit';
+  if (!nowField) nowField = SRTBW.ascii($('now'), { mode, speed: 0.5 });
+  else if (nowField._mode !== mode) nowField.setMode(mode);
+  nowField._mode = mode;
+  $('nowTime').textContent = cur ? cur.time : '';
+  $('nowWx').textContent = cur ? weatherWord(O.weatherTypes, cur.weatherType) : '';
+  $('nowName').innerHTML = cur ? `${esc(cur.name)}<small>${esc(cur.layout || cur.track)}</small>` : 'No scenario applied<small>pick one in quick switch</small>';
+  $('nowDl').innerHTML = cur ? [
+    ['Track', cur.track], ['Layout', cur.layout || 'default'], ['Time', `${cur.time}, ×${cur.timeMult} speed`],
+    ['Weather', weatherWord(O.weatherTypes, cur.weatherType)], ['Traffic', trafficText(cur)],
+    ['Slots', `${slots(cur)} players, ${aiSlots(cur)} AI`],
     ['Applied', O.lastApply ? `${when(O.lastApply.at)} by ${O.lastApply.by}` : '—'],
-  ].map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('') : '<dt>Status</dt><dd>Pick a scenario in Quick switch</dd>';
-  $('connect').innerHTML = O.join ? `<a class="btn primary" href="${esc(O.join.url)}" target="_blank" rel="noopener">Join server</a><button class="btn" id="copyIp">Copy IP</button>` : '';
+  ].map(([k, v]) => `<dt>${k}</dt><dd title="${esc(v)}">${esc(v)}</dd>`).join('') : '';
+  $('connect').innerHTML = O.join ? `<a class="btn" href="${esc(O.join.url)}" target="_blank" rel="noopener">Join server</a><button class="btn ghost" id="copyIp">Copy IP</button>` : '';
   if (O.join) $('copyIp').onclick = () => navigator.clipboard.writeText(`${O.join.ip}:${O.join.httpPort}`).then(() => toast('copied ' + O.join.ip));
 
   // quick switch
   $('tiles').innerHTML = O.scenarios.map(s => {
     const bad = s.validation.errors.length, on = s.id === O.currentScenarioId;
     return `<div class="tile ${on ? 'on' : ''} ${bad ? 'bad' : ''}" data-switch="${s.id}" title="${esc(bad ? s.validation.errors.join('\n') : s.name)}">
-      <div class="img" style="background:${skyFor(s.time)}"></div><span class="tm">${esc(s.time)} ${weatherIcon(s.weatherType, s.time)}</span>${on ? '<span class="run">live</span>' : ''}
-      <span class="cap"><b>${esc(s.name.replace(/^Shutoko · /, ''))}</b></span></div>`;
+      <span class="tm">${esc(s.time)}</span>${on ? '<span class="run">Running</span>' : ''}
+      <div class="cap"><b>${esc(shortName(s.name))}</b><span>${bad ? 'not ready' : esc(weatherWord(O.weatherTypes, s.weatherType))}</span></div></div>`;
   }).join('') || '<div class="empty">No scenarios yet. Create one in Scenarios.</div>';
 
-  const auditRow = a => `<tr><td class="t">${when(a.at)}</td><td>${esc(a.who)}</td><td class="muted">${esc(a.action)}</td></tr>`;
-  $('recent').innerHTML = (O.audit || []).slice(0, 7).map(auditRow).join('') || '<tr><td class="muted">Nothing yet</td></tr>';
-  $('audit').innerHTML = (O.audit || []).map(a => `<tr><td class="t">${new Date(a.at).toLocaleString()}</td><td>${esc(a.who)}</td><td class="muted">${esc(a.action)}</td></tr>`).join('') || '<tr><td class="muted">Nothing yet</td></tr>';
-  $('history').innerHTML = (O.history || []).map(h => `<tr><td class="t">${new Date(h.at).toLocaleString()}</td><td>${esc(h.by)}</td><td>${esc(h.name || scName(h.scenarioId))}</td></tr>`).join('') || '<tr><td class="muted">Nothing yet</td></tr>';
+  const auditRow = (a, full) => `<tr><td class="t">${full ? new Date(a.at).toLocaleString() : when(a.at)}</td><td>${esc(a.who)}</td><td class="muted">${esc(a.action)}</td></tr>`;
+  $('recent').innerHTML = (O.audit || []).slice(0, 7).map(a => auditRow(a)).join('') || '<tr><td class="muted">Nothing yet.</td></tr>';
+  $('audit').innerHTML = (O.audit || []).map(a => auditRow(a, true)).join('') || '<tr><td class="muted">Nothing yet.</td></tr>';
+  $('history').innerHTML = (O.history || []).map(h => `<tr><td class="t">${new Date(h.at).toLocaleString()}</td><td>${esc(h.by)}</td><td>${esc(h.name || scName(h.scenarioId))}</td></tr>`).join('') || '<tr><td class="muted">Nothing yet.</td></tr>';
 
   // scenarios
   $('sclist').innerHTML = O.scenarios.map(s => {
-    const v = s.validation;
-    return `<div class="scrow ${s.id === O.currentScenarioId ? 'cur' : ''}"><div class="thumb"><div class="img" style="background:${skyFor(s.time)}"></div><span class="t">${esc(s.time)}</span></div>
-      <div style="min-width:0"><span class="lbl">${esc(s.layout || s.track)}</span><h4 style="margin-top:4px"><span class="dot" style="background:${esc(s.color)}"></span>${esc(s.name)} ${s.id === O.currentScenarioId ? '<span class="badge g">live</span>' : ''}</h4>
-      <div class="sub">${esc(s.track)} · ${esc(s.time)} · ${esc(O.weatherTypes[s.weatherType] || s.weatherType)} · ${s.traffic.enabled ? 'traffic ' + (s.traffic.maxAiTargetCount ?? 'default') + ' max / ' + (s.traffic.aiPerPlayerTargetCount ?? 'default') + ' per player' : 'no traffic'} · ${s.playerCars.reduce((a, c) => a + c.count, 0)} player slots</div>
-      ${v.errors.map(e => `<div class="err">✗ ${esc(e)}</div>`).join('')}${v.warnings.map(e => `<div class="warnt">⚠ ${esc(e)}</div>`).join('')}</div>
-      <div class="actions"><button class="act" data-edit="${s.id}">edit</button><button class="btn sm primary" data-apply="${s.id}" ${v.errors.length ? 'disabled' : ''}>Apply</button></div></div>`;
-  }).join('') || '<div class="empty" style="padding:20px 0">No scenarios yet.</div>';
+    const v = s.validation, on = s.id === O.currentScenarioId;
+    return `<div class="scrow"><span class="t">${esc(s.time)}</span>
+      <div style="min-width:0"><h4>${esc(s.name)} ${on ? '<span class="badge g">running</span>' : ''}</h4>
+      <div class="sub">${esc(s.layout || s.track)} · ${esc(weatherWord(O.weatherTypes, s.weatherType))} · ${esc(trafficText(s))} · ${slots(s)} player slots</div>
+      ${v.errors.map(e => dotMsg('bad', e)).join('')}${v.warnings.map(e => dotMsg('warn', e)).join('')}</div>
+      <div class="actions"><button class="act" data-edit="${s.id}">edit</button><button class="btn sm" data-apply="${s.id}" ${v.errors.length || on ? 'disabled' : ''}>Apply</button></div></div>`;
+  }).join('') || '<div class="empty">No scenarios yet. Create one, or import the server\'s current setup.</div>';
 
   // content
   const c = O.content;
-  $('scanAt').textContent = c ? 'last scan ' + when(Date.parse(c.scannedAt)) : 'not scanned yet';
-  $('tracks').innerHTML = c ? c.tracks.flatMap(t => t.layouts.map((lay, i) => `<tr><td>${i === 0 ? esc(t.id) + (t.csp ? ' <span class="badge">csp/</span>' : '') : ''}</td><td>${lay.id ? esc(lay.id) : '<span class="muted">(default)</span>'}</td><td>${lay.aiSpline ? `<span class="ok">●</span> <span class="muted">${esc(lay.aiAt)}</span>` : '<span class="bad">✗ none</span>'}</td></tr>`)).join('') || '<tr><td class="muted">No tracks found</td></tr>' : '<tr><td class="muted">Click "Scan server content".</td></tr>';
-  $('cars').innerHTML = c ? c.cars.map(x => `<span class="chip">${esc(x)}</span>`).join('') || '<span class="muted">No cars found</span>' : '';
+  $('scanAt').textContent = c ? 'scanned ' + when(Date.parse(c.scannedAt)) : 'not scanned';
+  $('tracks').innerHTML = c ? c.tracks.flatMap(t => t.layouts.map((lay, i) => `<tr><td>${i === 0 ? esc(t.id) + (t.csp ? ' <span class="badge">csp/</span>' : '') : ''}</td><td>${lay.id ? esc(lay.id) : '<span class="muted">default</span>'}</td><td>${lay.aiSpline ? `<span class="status"><span class="dot ok"></span>found, ${esc(lay.aiAt)}</span>` : '<span class="status"><span class="dot bad"></span>missing</span>'}</td></tr>`)).join('') || '<tr><td class="muted">No tracks found.</td></tr>' : '<tr><td class="muted">Not scanned yet.</td></tr>';
+  $('cars').innerHTML = c ? c.cars.map(x => `<span class="chip">${esc(x)}</span>`).join('') || '<span class="muted">No cars found.</span>' : '<span class="muted">Not scanned yet.</span>';
   $('carCount').textContent = c ? c.cars.length + ' cars' : '';
   if (document.activeElement !== $('s-defaultCspVersion')) $('s-defaultCspVersion').value = O.settings.defaultCspVersion || '';
 }
 
+// ---------- actions ----------
 async function applyWithConfirm(id) {
-  if (!confirm(`Load "${scName(id)}" now? The server restarts and players are disconnected.`)) return;
+  if (!confirm(`Apply "${scName(id)}" now? The server restarts and players are disconnected.`)) return;
   const r = await api('POST', `/api/admin/scenarios/${id}/apply`);
-  toast(`loaded · ${r.summary.playerSlots} players + ${r.summary.aiSlots} AI · restarting`); refresh();
+  toast(`applied · ${r.summary.playerSlots} players + ${r.summary.aiSlots} AI · restarting`); refresh();
 }
 document.addEventListener('click', async (e) => {
-  const t = e.target.closest('button,[data-switch],[data-goto]'); if (!t) return;
+  const t = e.target.closest('button,[data-switch],[data-goto]'); if (!t || t.closest('#sheet')) return;
   try {
     if (t.dataset.goto) go(t.dataset.goto);
     else if (t.dataset.switch) {
       const s = O.scenarios.find(x => x.id === t.dataset.switch);
-      if (s.validation.errors.length) return toast('Not ready: ' + s.validation.errors[0], true);
-      if (s.id === O.currentScenarioId) return toast('already live');
+      if (s.validation.errors.length) return toast('not ready: ' + s.validation.errors[0], true);
+      if (s.id === O.currentScenarioId) return toast('already running');
       await applyWithConfirm(s.id);
     } else if (t.dataset.power) {
-      if (t.dataset.power !== 'start' && !confirm(`${t.dataset.power} the server? Players will be disconnected.`)) return;
-      await api('POST', '/api/admin/power', { signal: t.dataset.power }); toast('sent ' + t.dataset.power); setTimeout(refresh, 2000);
-    } else if (t.dataset.apply) { t.disabled = true; await applyWithConfirm(t.dataset.apply); t.disabled = false; }
+      if (t.dataset.power !== 'start' && !confirm(`${t.dataset.power[0].toUpperCase() + t.dataset.power.slice(1)} the server? Players are disconnected.`)) return;
+      await api('POST', '/api/admin/power', { signal: t.dataset.power }); toast(t.dataset.power + ' sent'); setTimeout(refresh, 2000);
+    } else if (t.dataset.apply) { t.disabled = true; await applyWithConfirm(t.dataset.apply); }
     else if (t.dataset.edit) openEditor(O.scenarios.find(s => s.id === t.dataset.edit));
-    else if (t.dataset.preview) preview(t.dataset.preview);
   } catch (err) { toast(err.message, true); refresh(); }
 });
 $('newSc').onclick = () => openEditor(null);
@@ -375,7 +291,7 @@ $('importSc').onclick = async () => {
   catch (e) { toast(e.message, true); }
 };
 $('scan').onclick = async () => {
-  $('scan').disabled = true; $('scan').textContent = 'Scanning…';
+  $('scan').disabled = true; $('scan').textContent = 'Scanning';
   try { await api('POST', '/api/admin/content/scan'); toast('content scanned'); await refresh(); } catch (e) { toast(e.message, true); }
   $('scan').disabled = false; $('scan').textContent = 'Scan server content';
 };
@@ -383,105 +299,105 @@ $('saveSettings').onclick = async () => {
   try { await api('POST', '/api/admin/settings', { defaultCspVersion: $('s-defaultCspVersion').value }); toast('saved'); refresh(); } catch (e) { toast(e.message, true); }
 };
 $('runDiag').onclick = async () => {
-  $('diag').innerHTML = '<tr><td class="muted">Running…</td></tr>';
+  $('diag').innerHTML = '<tr><td class="muted">Running.</td></tr>';
   try { const d = await api('GET', '/api/admin/diagnostics');
-    $('diag').innerHTML = d.checks.map(c => `<tr><td style="width:24px" class="${c.ok ? 'ok' : 'bad'}">${c.ok ? '●' : '✗'}</td><td>${esc(c.label)}</td><td class="muted">${esc(c.detail)}</td></tr>`).join('');
-  } catch (e) { $('diag').innerHTML = `<tr><td class="err">${esc(e.message)}</td></tr>`; }
+    $('diag').innerHTML = d.checks.map(c => `<tr><td style="width:1%;white-space:nowrap"><span class="status"><span class="dot ${c.ok ? 'ok' : 'bad'}"></span>${c.ok ? 'ok' : 'fail'}</span></td><td>${esc(c.label)}</td><td class="muted">${esc(c.detail)}</td></tr>`).join('');
+  } catch (e) { $('diag').innerHTML = `<tr><td>${dotMsg('bad', e.message)}</td></tr>`; }
 };
 $('drawer').onclick = e => { if (e.target.id === 'drawer') closeDrawer(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
 function closeDrawer() { $('drawer').classList.remove('on'); }
 
+// ---------- scenario editor ----------
 function carRows(kind, list) {
   const cars = (O.content && O.content.cars) || [];
-  const opts = sel => `<option value="">— car —</option>` + [...new Set([...cars, sel].filter(Boolean))].map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
-  return list.map((c, i) => `<div class="carrow" data-kind="${kind}"><select class="cm">${opts(c.model)}</select><input class="cs" value="${esc(c.skin || '')}" placeholder="skin(s), comma-separated" title="Skin folder name(s). Several = rotated. Empty = reuse the skin from your current entry list."><input class="cc" type="number" min="0" value="${c.count}" title="Slots"><button class="btn sm ghost" data-rm title="Remove">×</button></div>`).join('');
+  const opts = sel => `<option value="">car</option>` + [...new Set([...cars, sel].filter(Boolean))].map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  return list.map(c => `<div class="carrow" data-kind="${kind}"><select class="cm" aria-label="Car">${opts(c.model)}</select><input class="cs" value="${esc(c.skin || '')}" placeholder="skins, comma-separated" aria-label="Skins"><input class="cc" type="number" min="0" value="${c.count}" aria-label="Slots"><button class="btn sm ghost" data-rm aria-label="Remove">×</button></div>`).join('');
 }
 function openEditor(sc) {
-  const d = sc || { name: '', description: '', color: '#7c5cff', track: '', trackCsp: false, layout: '', time: '20:00', timeMult: 1, weatherType: 15, ambientTemp: '',
+  const d = sc || { name: '', description: '', track: '', trackCsp: false, layout: '', time: '20:00', timeMult: 1, weatherType: 15, ambientTemp: '',
     traffic: { enabled: true, maxAiTargetCount: 150, aiPerPlayerTargetCount: 10, twoWayTraffic: false, density: '' }, playerCars: [{ model: '', count: 10 }], trafficCars: [{ model: '', count: 30 }], extraOverrides: '' };
   const tracks = (O.content && O.content.tracks) || [];
   const noContent = !tracks.length;
   $('sheet').innerHTML = `
     <h2>${sc ? 'Edit scenario' : 'New scenario'}</h2>
-    ${noContent ? '<div class="warnt" style="margin-bottom:12px">⚠ Scan server content first (Content tab) to get track and car dropdowns. You can still type names by hand.</div>' : ''}
-    <div class="group"><div class="gt"><span class="n">01</span>Basics</div>
-      <div class="row"><label>Name<input id="e-name" value="${esc(d.name)}" maxlength="80"></label><label>Colour tag<input type="color" id="e-color" value="${esc(d.color)}"></label></div>
-      <label style="margin-top:10px">Notes<input id="e-description" value="${esc(d.description)}" maxlength="300"></label>
+    ${noContent ? dotMsg('warn', 'Scan server content first to get track and car lists. You can still type names.') : ''}
+    <div class="group"><div class="gt">Basics</div>
+      <label>Name<input id="e-name" value="${esc(d.name)}" maxlength="80"></label>
+      <label>Notes<input id="e-description" value="${esc(d.description)}" maxlength="300"></label>
     </div>
-    <div class="group"><div class="gt"><span class="n">02</span>Map</div>
+    <div class="group"><div class="gt">Map</div>
       <div class="row">
-        <label>Track ${noContent ? `<input id="e-track" value="${esc(d.track)}">` : `<select id="e-track"><option value="">— pick —</option>${tracks.map(t => `<option value="${esc(t.id)}" data-csp="${t.csp ? 1 : 0}" ${t.id === d.track ? 'selected' : ''}>${esc(t.id)}${t.csp ? ' (csp/)' : ''}</option>`).join('')}</select>`}</label>
+        <label>Track ${noContent ? `<input id="e-track" value="${esc(d.track)}">` : `<select id="e-track"><option value="">pick a track</option>${tracks.map(t => `<option value="${esc(t.id)}" ${t.id === d.track ? 'selected' : ''}>${esc(t.id)}${t.csp ? ' (csp/)' : ''}</option>`).join('')}</select>`}</label>
         <label>Layout ${noContent ? `<input id="e-layout" value="${esc(d.layout)}">` : '<select id="e-layout"></select>'}</label>
       </div>
-      <div class="row" style="margin-top:10px">
+      <div class="row">
         <label class="inline"><input type="checkbox" id="e-trackCsp" ${d.trackCsp ? 'checked' : ''}> Track is in content/tracks/csp/</label>
-        <label>CSP version (optional)<input id="e-cspVersion" value="${esc(d.cspVersion || '')}" placeholder="keep current"></label>
+        <label>CSP version<input id="e-cspVersion" value="${esc(d.cspVersion || '')}" placeholder="keep current"></label>
       </div>
-      <div id="e-aiinfo" style="margin-top:8px;font-size:13px"></div>
+      <div id="e-aiinfo"></div>
     </div>
-    <div class="group"><div class="gt"><span class="n">03</span>Time &amp; weather</div>
+    <div class="group"><div class="gt">Time and weather</div>
       <div class="row">
         <label>Start time<input type="time" id="e-time" value="${esc(d.time)}"></label>
-        <label>Time speed<input type="number" step="0.5" min="0" id="e-timeMult" value="${esc(d.timeMult)}"><span class="hint">1 = real time</span></label>
-        <label>Weather<select id="e-weatherType">${Object.entries(O.weatherTypes).map(([k, v]) => `<option value="${k}" ${Number(k) === Number(d.weatherType) ? 'selected' : ''}>${weatherIcon(k)} ${esc(v)}</option>`).join('')}</select></label>
-        <label>Ambient °C (optional)<input type="number" id="e-ambientTemp" value="${esc(d.ambientTemp ?? '')}"></label>
+        <label>Time speed<input type="number" step="0.5" min="0" id="e-timeMult" value="${esc(d.timeMult)}"><span class="hint">1 is real time</span></label>
+        <label>Weather<select id="e-weatherType">${Object.entries(O.weatherTypes).map(([k, v]) => `<option value="${k}" ${Number(k) === Number(d.weatherType) ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+        <label>Ambient °C<input type="number" id="e-ambientTemp" value="${esc(d.ambientTemp ?? '')}" placeholder="keep current"></label>
       </div>
     </div>
-    <div class="group"><div class="gt"><span class="n">04</span>AI traffic</div>
+    <div class="group"><div class="gt">AI traffic</div>
       <label class="inline"><input type="checkbox" id="e-tEnabled" ${d.traffic.enabled ? 'checked' : ''}> Enable AI traffic</label>
-      <div class="row" style="margin-top:10px">
+      <div class="row">
         <label>Preset<select id="e-preset"><option value="">Custom</option><option value="80,5">Light</option><option value="180,12">Medium</option><option value="350,25">Heavy</option></select></label>
-        <label>Max AI on map<input type="number" min="0" id="e-tMax" value="${esc(d.traffic.maxAiTargetCount ?? '')}" placeholder="server default"><span class="hint">MaxAiTargetCount</span></label>
-        <label>AI per player<input type="number" min="0" id="e-tPer" value="${esc(d.traffic.aiPerPlayerTargetCount ?? '')}" placeholder="server default"><span class="hint">AiPerPlayerTargetCount</span></label>
-        <label>Density (optional)<input type="number" step="0.1" min="0" id="e-tDensity" value="${esc(d.traffic.density ?? '')}"><span class="hint">Only if your extra_cfg has TrafficDensity</span></label>
+        <label>Max AI on map<input type="number" min="0" id="e-tMax" value="${esc(d.traffic.maxAiTargetCount ?? '')}" placeholder="server default"></label>
+        <label>AI per player<input type="number" min="0" id="e-tPer" value="${esc(d.traffic.aiPerPlayerTargetCount ?? '')}" placeholder="server default"></label>
+        <label>Density<input type="number" step="0.1" min="0" id="e-tDensity" value="${esc(d.traffic.density ?? '')}" placeholder="keep current"><span class="hint">Only if extra_cfg has TrafficDensity</span></label>
       </div>
-      <label class="inline" style="margin-top:10px"><input type="checkbox" id="e-tTwo" ${d.traffic.twoWayTraffic ? 'checked' : ''}> Two-way traffic (needs a spline that supports it)</label>
-      <div style="margin-top:12px" class="muted">Traffic cars (AI=fixed slots): more slots = more traffic variety. AI cars reuse slots dynamically.</div>
+      <label class="inline" style="margin-top:var(--space-10)"><input type="checkbox" id="e-tTwo" ${d.traffic.twoWayTraffic ? 'checked' : ''}> Two-way traffic (the spline must support it)</label>
+      <p class="sec-p" style="margin:var(--space-14) 0 0">Traffic cars: model, skins, slots. More slots give more variety.</p>
       <div class="carlist" id="e-traffic">${carRows('traffic', d.trafficCars)}</div>
-      <button class="btn outline" data-add="traffic">+ Traffic car</button>
+      <button class="btn outline" data-add="traffic">Add traffic car</button>
     </div>
-    <div class="group"><div class="gt"><span class="n">05</span>Player cars</div>
-      <div class="muted" style="margin-bottom:8px">Each row: car model, skin(s) and number of slots. Your server only has data.acd per car, so skin names can't be listed: leave empty to reuse the skin from your current entry list.</div>
+    <div class="group"><div class="gt">Player cars</div>
+      <p class="sec-p" style="margin:0">Model, skins, slots. Empty skins reuse the ones in your current entry list.</p>
       <div class="carlist" id="e-players">${carRows('players', d.playerCars)}</div>
-      <button class="btn outline" data-add="players">+ Player car</button>
+      <button class="btn outline" data-add="players">Add player car</button>
     </div>
-    <div class="group"><div class="gt"><span class="n">06</span>Advanced: extra_cfg.yml overrides</div>
-      <textarea id="e-extraOverrides" placeholder="One per line, e.g.&#10;AiParams.MinAiSafetyDistanceMeters: 12&#10;EnableRealTime: false">${esc(d.extraOverrides)}</textarea>
-      <div class="hint">Top-level keys or one nesting level (Parent.Child). Applied after everything else.</div>
+    <div class="group"><div class="gt">extra_cfg.yml overrides</div>
+      <textarea id="e-extraOverrides" placeholder="AiParams.MinAiSafetyDistanceMeters: 12">${esc(d.extraOverrides)}</textarea>
+      <span class="hint">One key per line: top-level or Parent.Child. Applied last.</span>
     </div>
     <div class="stick">
       ${sc ? '<button class="btn danger" id="e-del">Delete</button>' : ''}<div class="spacer"></div>
-      <button class="btn ghost" id="e-cancel">Cancel</button><button class="btn primary" id="e-save">Save scenario</button>
+      <button class="btn ghost" id="e-cancel">Cancel</button><button class="btn primary noarrow" id="e-save">Save</button>
     </div>`;
   $('drawer').classList.add('on');
 
-  const fillLayouts = () => {
-    if (noContent) return;
-    const t = tracks.find(x => x.id === $('e-track').value);
-    const lays = t ? t.layouts : [];
-    $('e-layout').innerHTML = lays.map(l => `<option value="${esc(l.id)}" ${l.id === d.layout ? 'selected' : ''}>${l.id ? esc(l.id) : '(default)'}${l.aiSpline ? '  ✓ AI' : ''}</option>`).join('') || '<option value="">—</option>';
-    if (t) $('e-trackCsp').checked = t.csp;
-    showAi();
-  };
   const showAi = () => {
     if (noContent) return;
     const t = tracks.find(x => x.id === $('e-track').value); const l = t && t.layouts.find(x => x.id === $('e-layout').value);
-    $('e-aiinfo').innerHTML = !l ? '' : l.aiSpline ? `<span class="ok">● AI spline found (${esc(l.aiAt)}): traffic will work</span>` : '<span class="warnt">⚠ No ai/fast_lane.ai(p) for this track/layout. Traffic won\'t spawn here.</span>';
+    $('e-aiinfo').innerHTML = !l ? '' : l.aiSpline ? dotMsg('ok', `AI spline found (${l.aiAt}): traffic will spawn`) : dotMsg('warn', 'No AI spline for this layout: traffic will not spawn');
+  };
+  const fillLayouts = () => {
+    if (noContent) return;
+    const t = tracks.find(x => x.id === $('e-track').value);
+    $('e-layout').innerHTML = (t ? t.layouts : []).map(l => `<option value="${esc(l.id)}" ${l.id === d.layout ? 'selected' : ''}>${l.id ? esc(l.id) : 'default'}</option>`).join('') || '<option value="">none</option>';
+    if (t) $('e-trackCsp').checked = t.csp;
+    showAi();
   };
   if (!noContent) { $('e-track').onchange = () => { d.layout = ''; fillLayouts(); }; $('e-layout').onchange = showAi; fillLayouts(); }
   $('e-preset').onchange = e => { if (!e.target.value) return; const [a, b] = e.target.value.split(','); $('e-tMax').value = a; $('e-tPer').value = b; };
   $('e-cancel').onclick = closeDrawer;
   $('sheet').onclick = e => {
     const add = e.target.closest('[data-add]'); const rm = e.target.closest('[data-rm]');
-    if (add) { const box = $(add.dataset.add === 'traffic' ? 'e-traffic' : 'e-players'); box.insertAdjacentHTML('beforeend', carRows(add.dataset.add, [{ model: '', count: add.dataset.add === 'traffic' ? 10 : 5 }])); }
+    if (add) $(add.dataset.add === 'traffic' ? 'e-traffic' : 'e-players').insertAdjacentHTML('beforeend', carRows(add.dataset.add, [{ model: '', count: add.dataset.add === 'traffic' ? 10 : 5 }]));
     if (rm) rm.parentElement.remove();
   };
-  if (sc) $('e-del').onclick = async () => { if (!confirm('Delete this scenario?')) return; await api('DELETE', '/api/admin/scenarios/' + sc.id); closeDrawer(); refresh(); };
+  if (sc) $('e-del').onclick = async () => { if (!confirm(`Delete "${sc.name}"?`)) return; await api('DELETE', '/api/admin/scenarios/' + sc.id); closeDrawer(); toast('deleted'); refresh(); };
   $('e-save').onclick = async () => {
     const cars = id => [...$(id).querySelectorAll('.carrow')].map(r => ({ model: r.querySelector('.cm').value, skin: r.querySelector('.cs').value, count: Number(r.querySelector('.cc').value) })).filter(c => c.model);
     const body = {
-      id: sc && sc.id, name: $('e-name').value, description: $('e-description').value, color: $('e-color').value, 
+      id: sc && sc.id, name: $('e-name').value, description: $('e-description').value, color: sc ? sc.color : undefined,
       track: $('e-track').value, layout: $('e-layout').value, trackCsp: $('e-trackCsp').checked, cspVersion: $('e-cspVersion').value,
       time: $('e-time').value, timeMult: $('e-timeMult').value, weatherType: $('e-weatherType').value, ambientTemp: $('e-ambientTemp').value,
       traffic: { enabled: $('e-tEnabled').checked, maxAiTargetCount: $('e-tMax').value, aiPerPlayerTargetCount: $('e-tPer').value, twoWayTraffic: $('e-tTwo').checked, density: $('e-tDensity').value },
@@ -489,27 +405,11 @@ function openEditor(sc) {
     };
     try {
       const r = await api('POST', '/api/admin/scenarios', body);
-      toast(r.validation.errors.length ? 'Saved, but not ready yet: ' + r.validation.errors[0] : 'Saved', r.validation.errors.length > 0);
+      toast(r.validation.errors.length ? 'saved, not ready: ' + r.validation.errors[0] : 'saved', r.validation.errors.length > 0);
       closeDrawer(); refresh();
     } catch (e) { toast(e.message, true); }
   };
 }
-
-async function preview(id) {
-  $('sheet').innerHTML = '<h2>Preview</h2><div class="muted">Rendering…</div>'; $('drawer').classList.add('on');
-  try {
-    const r = await api('GET', `/api/admin/scenarios/${id}/preview`);
-    const v = r.validation;
-    $('sheet').innerHTML = `<h2>Preview: ${esc(scName(id))}</h2>
-      <p class="muted">This is exactly what <b>Apply</b> would write. Settings the app doesn't manage (name, ports, passwords, plugins) stay as they are. The previous files are backed up to <code>cfg/webui-backup/</code>.</p>
-      ${v.errors.map(e => `<div class="err">✗ ${esc(e)}</div>`).join('')}${v.warnings.map(e => `<div class="warnt">⚠ ${esc(e)}</div>`).join('')}
-      <h3 style="margin-top:14px">cfg/server_cfg.ini</h3><pre>${esc(r.after.serverCfg)}</pre>
-      <h3>cfg/extra_cfg.yml</h3><pre>${esc(r.after.extraCfg)}</pre>
-      <h3>cfg/entry_list.ini</h3><pre>${esc(r.after.entryList)}</pre>
-      <div class="stick"><div class="spacer"></div><button class="btn" onclick="closeDrawer()">Close</button></div>`;
-  } catch (e) { $('sheet').innerHTML = `<h2>Preview</h2><div class="err">${esc(e.message)}</div>`; }
-}
-
 
 boot(); setInterval(() => { if ($('app').style.display !== 'none' && !$('drawer').classList.contains('on')) refresh().catch(() => {}); }, 10000);
 </script>

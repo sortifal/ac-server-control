@@ -15,6 +15,7 @@ const { createBackend } = require('./lib/backends');
 const { Store } = require('./lib/store');
 const { scanContent, carSkins } = require('./lib/content');
 const ac = require('./lib/acconfig');
+const { Importer } = require('./lib/importer');
 
 const PORT = Number(env.PORT || env.SERVER_PORT || 8080); // SERVER_PORT is set by Pelican/Wings
 const ADMIN_PASSWORD = env.ADMIN_PASSWORD || '';
@@ -36,6 +37,8 @@ if (sso.enabled && !sso.pelicanCheck && !sso.allowIds.size) console.warn('WARNIN
 
 const backend = createBackend(env);
 const store = new Store(env.DATA_DIR || path.join(__dirname, 'data'));
+// mod uploads are kept next to the data folder until installed (needs disk space for big archives)
+const importer = new Importer({ dir: path.join(env.DATA_DIR || path.join(__dirname, 'data'), 'uploads'), backend, maxMb: Number(env.MAX_UPLOAD_MB || 4096), log: (...a) => log(...a) });
 const S = () => store.state;
 
 // ---------------- helpers ----------------
@@ -334,6 +337,36 @@ async function route(req, res) {
     store.save();
     return send(res, 200, { scenario: sc, validation: ac.validateScenario(sc, st.content) });
   }
+  let mm;
+  // ----- mod uploads -----
+  if (p === '/api/admin/uploads' && m === 'GET') return send(res, 200, { uploads: importer.list(), maxMb: Math.round(importer.max / 1048576) });
+  if (p === '/api/admin/uploads' && m === 'POST') {
+    const b = await readBody(req);
+    return send(res, 200, importer.create({ kind: b.kind, name: b.name, size: b.size }, admin.name));
+  }
+  if ((mm = p.match(/^\/api\/admin\/uploads\/([\w-]+)\/chunk$/)) && m === 'PUT') {
+    try { return send(res, 200, await importer.appendChunk(mm[1], url.searchParams.get('offset'), req)); }
+    catch (e) { return send(res, e.status || 400, { error: e.message, expected: e.expected }); }
+  }
+  if ((mm = p.match(/^\/api\/admin\/uploads\/([\w-]+)\/file$/)) && m === 'PUT') {
+    try { return send(res, 200, await importer.putFile(mm[1], url.searchParams.get('path'), req)); }
+    catch (e) { return send(res, e.status || 400, { error: e.message }); }
+  }
+  if ((mm = p.match(/^\/api\/admin\/uploads\/([\w-]+)\/analyze$/)) && m === 'POST') {
+    return send(res, 200, await importer.analyze(mm[1], st.content));
+  }
+  if ((mm = p.match(/^\/api\/admin\/uploads\/([\w-]+)\/install$/)) && m === 'POST') {
+    const u = importer.get(mm[1]);
+    const r = await importer.install(mm[1]);
+    const what = [...r.tracks.map(t => `${t.id} (${t.layouts.length} layout${t.layouts.length === 1 ? '' : 's'})`), ...r.cars.map(c => c.id)].join(', ');
+    audit(admin, `installed ${u.name}: ${what}`);
+    try { st.content = await scanContent(backend); store.save(); } catch (e) { log('Rescan after install failed:', e.message); }
+    return send(res, 200, r);
+  }
+  if ((mm = p.match(/^\/api\/admin\/uploads\/([\w-]+)$/)) && m === 'DELETE') {
+    importer.discard(mm[1]); return send(res, 200, { ok: true });
+  }
+
   if (p === '/api/admin/scenarios/import' && m === 'POST') {
     const files = await readCfg();
     if (!files.serverCfg) return send(res, 400, { error: 'cfg/server_cfg.ini not found on the server' });
@@ -341,7 +374,6 @@ async function route(req, res) {
     st.scenarios.unshift(sc); store.save();
     return send(res, 200, { scenario: sc, validation: ac.validateScenario(sc, st.content) });
   }
-  let mm;
   if ((mm = p.match(/^\/api\/admin\/scenarios\/([\w-]+)$/)) && m === 'DELETE') {
     audit(admin, `deleted scenario "${(st.scenarios.find(x => x.id === mm[1]) || {}).name}"`);
     st.scenarios = st.scenarios.filter(s => s.id !== mm[1]); store.save();

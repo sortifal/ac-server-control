@@ -107,7 +107,23 @@
       <div class="topbar">
         <h1>Content</h1>
         <div class="spacer"></div>
-        <div class="tb-actions"><span class="lbl" id="scanAt"></span><button class="btn primary" id="scan">Scan server content</button></div>
+        <div class="tb-actions"><span class="lbl" id="scanAt"></span><button class="btn" id="scan">Scan server content</button></div>
+      </div>
+      <div class="box">
+        <h3>Add content <span class="r">zip, 7z, rar or an extracted folder</span></h3>
+        <div class="drop ascii quiet fade" id="drop" data-ascii="rain" data-speed="0.4">
+          <div class="drop-in">
+            <span>Drop map or car archives, or extracted mod folders</span>
+            <div class="tb-actions">
+              <button class="btn" id="pickFiles">Choose archives</button>
+              <button class="btn" id="pickFolder">Choose folder</button>
+            </div>
+            <span class="hint">Only the files a server needs are installed. A folder sends just those, so it's the fastest way.</span>
+          </div>
+          <input type="file" id="fileIn" multiple hidden>
+          <input type="file" id="folderIn" webkitdirectory multiple hidden>
+        </div>
+        <div class="uplist" id="uploads"></div>
       </div>
       <div class="box"><h3>Tracks</h3><table><thead><tr><th>Track</th><th>Layout</th><th>AI spline (traffic)</th></tr></thead><tbody id="tracks"></tbody></table></div>
       <div class="box"><h3>Cars <span class="r" id="carCount"></span></h3><div class="chips" id="cars"></div></div>
@@ -157,6 +173,7 @@ async function boot() {
   try {
     O = await api('GET', '/api/admin/overview');
     $('login').style.display = 'none'; $('app').style.display = 'grid'; renderAll();
+    if (!dropField) { dropField = SRTBW.ascii($('drop')); loadUploads(); }
   } catch (e) {
     if (e.status !== 401) return toast(e.message, true);
     $('login').style.display = 'grid'; $('app').style.display = 'none';
@@ -307,6 +324,121 @@ $('runDiag').onclick = async () => {
 $('drawer').onclick = e => { if (e.target.id === 'drawer') closeDrawer(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
 function closeDrawer() { $('drawer').classList.remove('on'); }
+
+// ---------- content uploads ----------
+const SERVER_FILE = /(^|\/)(data\.acd|data\/surfaces\.ini|data\/car\.ini|ai\/fast_lane\.aip?|models[^/]*\.ini|ui_track\.json)$/i;
+const CHUNK = 16 * 1048576;
+let jobs = []; // {id, name, kind, size, sent, state, result, error, local}
+const fmtMB = b => b >= 1048576 ? (b / 1048576).toFixed(b >= 104857600 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+
+function renderUploads() {
+  $('uploads').innerHTML = jobs.map(j => {
+    const pct = j.size ? Math.min(100, Math.round((j.sent || 0) / j.size * 100)) : 0;
+    const status = { uploading: `uploading ${pct}%`, analyzing: 'reading', ready: 'ready to install', installing: 'installing', failed: 'failed', done: 'installed' }[j.state] || j.state;
+    const dot = j.state === 'failed' ? 'bad' : j.state === 'done' ? 'ok' : j.state === 'ready' ? 'ok' : 'warn';
+    const r = j.result;
+    const found = r ? [
+      ...r.tracks.map(t => `<div class="found"><span class="lbl">Track</span><span><b>${esc(t.id)}</b>${t.exists ? ' <span class="badge">update</span>' : ''}</span><span class="muted">${t.layouts.map(l => `${esc(l.id || 'default')}${l.pitboxes ? ' · ' + l.pitboxes + ' pits' : ''}${l.ai ? '' : ' · no AI line'}`).join(', ')}</span></div>`),
+      ...r.cars.map(c => `<div class="found"><span class="lbl">Car</span><span><b>${esc(c.id)}</b>${c.exists ? ' <span class="badge">update</span>' : ''}</span><span class="muted">${c.checksum ? 'data.acd' : 'no data.acd: the server can\'t check this car'}</span></div>`),
+      ...r.problems.map(p => dotMsg('warn', p)),
+    ].join('') : '';
+    const acts = j.state === 'ready' ? `<button class="btn sm" data-install="${j.id}">Install</button><button class="act" data-discard="${j.id}">discard</button>`
+      : j.state === 'failed' || j.state === 'done' ? `<button class="act" data-discard="${j.id}">${j.state === 'done' ? 'clear' : 'remove'}</button>` : '';
+    return `<div class="up"><div class="up-h"><span class="up-n" title="${esc(j.name)}">${esc(j.name)}</span>
+      <span class="status"><span class="dot ${dot}"></span>${esc(status)}</span>
+      <span class="muted mono" style="font-size:12px">${j.kind === 'folder' ? (j.files ? j.files + ' files, ' : '') + fmtMB(j.size || 0) : fmtMB(j.size || 0)}${r ? ' → ' + r.files + ' server files, ' + fmtMB(r.bytes) : ''}</span>
+      <div class="actions">${acts}</div></div>
+      ${j.state === 'uploading' ? `<div class="meter"><i style="width:${pct}%"></i></div>` : ''}
+      ${j.error ? dotMsg('bad', j.error) : ''}${found}</div>`;
+  }).join('');
+}
+function updateJob(j, patch) { Object.assign(j, patch); renderUploads(); }
+
+async function putRaw(url, body) {
+  const r = await fetch(url, { method: 'PUT', credentials: 'same-origin', headers: { 'X-Requested-With': 'acw', 'Content-Type': 'application/octet-stream' }, body });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.error || r.statusText); e.status = r.status; e.expected = j.expected; throw e; }
+  return j;
+}
+async function analyze(j) {
+  updateJob(j, { state: 'analyzing' });
+  const u = await api('POST', `/api/admin/uploads/${j.id}/analyze`);
+  updateJob(j, { state: u.state, result: u.result, error: u.error });
+}
+async function uploadArchive(file) {
+  const j = { name: file.name, kind: 'archive', size: file.size, sent: 0, state: 'uploading', local: true };
+  jobs.unshift(j); renderUploads();
+  try {
+    const u = await api('POST', '/api/admin/uploads', { kind: 'archive', name: file.name, size: file.size });
+    j.id = u.id;
+    let off = 0, tries = 0;
+    while (off < file.size) {
+      try { const r = await putRaw(`/api/admin/uploads/${j.id}/chunk?offset=${off}`, file.slice(off, off + CHUNK)); off = r.received; tries = 0; updateJob(j, { sent: off }); }
+      catch (e) { if (e.status === 409 && e.expected != null) { off = e.expected; continue; } if (++tries > 3) throw e; await new Promise(r => setTimeout(r, 1500 * tries)); }
+    }
+    await analyze(j);
+  } catch (e) { updateJob(j, { state: 'failed', error: e.message }); }
+}
+async function uploadFolder(name, entries) { // entries: [{path, file}]
+  const keep = entries.filter(e => SERVER_FILE.test(e.path));
+  const j = { name, kind: 'folder', size: keep.reduce((a, e) => a + e.file.size, 0), files: keep.length, sent: 0, state: 'uploading', local: true };
+  jobs.unshift(j); renderUploads();
+  if (!keep.length) return updateJob(j, { state: 'failed', error: 'No car (data.acd) or track (data/surfaces.ini) in this folder' });
+  try {
+    const u = await api('POST', '/api/admin/uploads', { kind: 'folder', name });
+    j.id = u.id;
+    for (const e of keep) { await putRaw(`/api/admin/uploads/${j.id}/file?path=${encodeURIComponent(e.path)}`, e.file); updateJob(j, { sent: j.sent + e.file.size }); }
+    await analyze(j);
+  } catch (e) { updateJob(j, { state: 'failed', error: e.message }); }
+}
+// a folder dragged in from the file explorer
+function readEntry(entry, out) {
+  return new Promise(resolve => {
+    if (entry.isFile) return entry.file(f => { out.push({ path: entry.fullPath.replace(/^\//, ''), file: f }); resolve(); }, () => resolve());
+    const reader = entry.createReader(), all = [];
+    const more = () => reader.readEntries(async batch => { if (!batch.length) { for (const e of all) await readEntry(e, out); return resolve(); } all.push(...batch); more(); }, () => resolve());
+    more();
+  });
+}
+async function handleDrop(items, files) {
+  const entries = items ? [...items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean) : [];
+  if (entries.length) {
+    for (const en of entries) {
+      if (en.isDirectory) { const out = []; await readEntry(en, out); await uploadFolder(en.name, out); }
+      else await new Promise(r => en.file(async f => { await uploadArchive(f); r(); }, r));
+    }
+  } else for (const f of files) await uploadArchive(f);
+}
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => handleDrop(e.dataTransfer.items, e.dataTransfer.files));
+$('pickFiles').onclick = () => $('fileIn').click();
+$('pickFolder').onclick = () => $('folderIn').click();
+$('fileIn').onchange = async e => { for (const f of [...e.target.files]) await uploadArchive(f); e.target.value = ''; };
+$('folderIn').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (!files.length) return;
+  const root = files[0].webkitRelativePath.split('/')[0];
+  await uploadFolder(root, files.map(f => ({ path: f.webkitRelativePath, file: f })));
+};
+$('uploads').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const j = jobs.find(x => x.id === (b.dataset.install || b.dataset.discard));
+  if (b.dataset.discard) { if (j && j.id && j.state !== 'done') api('DELETE', '/api/admin/uploads/' + j.id).catch(() => {}); jobs = jobs.filter(x => x !== j); return renderUploads(); }
+  if (b.dataset.install && j) {
+    updateJob(j, { state: 'installing', error: null });
+    try { await api('POST', `/api/admin/uploads/${j.id}/install`); updateJob(j, { state: 'done' }); toast('installed ' + j.name); refresh(); }
+    catch (err) { updateJob(j, { state: 'ready', error: err.message }); }
+  }
+});
+// uploads still waiting from an earlier visit
+async function loadUploads() {
+  try { const r = await api('GET', '/api/admin/uploads');
+    for (const u of r.uploads) if (!jobs.some(j => j.id === u.id) && ['ready', 'failed'].includes(u.state)) jobs.push({ ...u, sent: u.received });
+    renderUploads(); } catch { /* not signed in yet */ }
+}
+let dropField = null;
 
 // ---------- scenario editor ----------
 function carRows(kind, list) {

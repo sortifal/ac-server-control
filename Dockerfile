@@ -13,7 +13,8 @@ LABEL org.opencontainers.image.title="ac-server-control" \
       org.opencontainers.image.source="https://github.com/sortifal/ac-server-control" \
       org.opencontainers.image.licenses="MIT"
 
-RUN apk add --no-cache bash tini \
+# libarchive-tools: bsdtar reads zip, 7z and rar (also when renamed); 7zip as a fallback for odd 7z files
+RUN apk add --no-cache bash tini libarchive-tools 7zip \
  && adduser -D -h /home/container container
 
 WORKDIR /app

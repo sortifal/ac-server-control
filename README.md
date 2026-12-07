@@ -6,7 +6,7 @@ An admin dashboard for **AssettoServer** (AI traffic, Shutoko Revival Project) r
 
 - **Overview:** server status, drivers online, CPU, memory, uptime, network, what's running now, a quick-switch grid to load another scenario, and recent activity
 - **Scenarios:** create, edit, preview, import and apply map presets (track, time, WeatherFX weather, traffic, cars and skins)
-- **Content:** scan the server's tracks and cars, and check AI splines
+- **Content:** upload maps and cars (zip, 7z, rar or an extracted folder); only the server files are installed on the AC server. Scan tracks and cars, and check AI splines
 - **Activity:** audit log of every admin action
 - **Diagnostics:** checks for Pelican, Discord and the AC server
 
@@ -39,7 +39,7 @@ The egg runs the Docker image `ghcr.io/sortifal/ac-server-control:latest`, which
 
 1. **Import the egg:** Pelican *Admin area → Eggs → Import*. Paste the URL below, or upload `egg/egg-ac-server-control.json`:
    `https://raw.githubusercontent.com/sortifal/ac-server-control/main/egg/egg-ac-server-control.json`
-2. **Create a server** with that egg. One port (e.g. 8090), 256 MB RAM, 0.5 CPU and 512 MB disk are enough.
+2. **Create a server** with that egg. One port (e.g. 8090), 256 MB RAM and 0.5 CPU are enough. For disk, allow the size of the biggest mod archive you'll upload (e.g. 2–4 GB); 512 MB is enough if you only upload extracted folders.
 3. **Fill in the Startup variables.** The secret ones are hidden from regular users, so set them from *Admin area → Servers → (this server) → Startup*:
    - **Public URL:** e.g. `https://ac.example.com`
    - **Panel URL** and **AC server ID**

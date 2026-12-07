@@ -76,6 +76,21 @@ body{min-height:100vh}
 .stick{position:sticky;bottom:-26px;background:var(--bg);padding:var(--space-14) 0;border-top:1px solid var(--line-2);display:flex;gap:var(--space-8);justify-content:flex-end;margin-top:var(--space-10)}
 .check{display:flex;align-items:center;gap:var(--space-8);font-size:13px;color:var(--fg-2);margin-top:var(--space-10)}
 
+/* ---------- content uploads ---------- */
+.drop{position:relative;min-height:150px;border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;transition:border-color .12s}
+.drop.over{border-color:var(--fg)}
+.drop .drop-in{position:relative;z-index:1;color:var(--fg);display:flex;flex-direction:column;align-items:center;gap:var(--space-10);padding:var(--space-22);text-align:center;background:var(--bg);border:1px solid var(--line)}
+.drop .drop-in > span:first-child{font-size:15px}
+.uplist{margin-top:var(--space-14)}
+.up{padding:var(--space-14) 0;border-bottom:1px solid var(--line)}
+.up:last-child{border-bottom:0}
+.up-h{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:var(--space-14);align-items:center}
+.up-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.up .meter{margin-top:var(--space-10)}
+.found{display:grid;grid-template-columns:56px minmax(0,220px) 1fr;gap:var(--space-14);align-items:baseline;font-size:13px;padding-top:var(--space-8)}
+.found b{font-weight:400}
+@media(max-width:760px){.up-h{grid-template-columns:1fr auto}.found{grid-template-columns:48px 1fr}.found .muted{grid-column:2}}
+
 /* ---------- toast (bundle.css styles it; the app places it) ---------- */
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(16px);opacity:0;transition:opacity .2s,transform .2s;z-index:99;max-width:90vw;pointer-events:none}
 .toast.show{opacity:1;transform:translateX(-50%)}

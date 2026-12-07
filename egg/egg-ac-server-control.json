@@ -4,7 +4,7 @@
         "version": "PTDL_v2",
         "update_url": "https://raw.githubusercontent.com/sortifal/ac-server-control/main/egg/egg-ac-server-control.json"
     },
-    "exported_at": "2026-12-07T00:58:49+00:00",
+    "exported_at": "2026-12-07T16:43:49+00:00",
     "name": "AC Server Control",
     "author": "sortifal@users.noreply.github.com",
     "description": "Admin dashboard for an AssettoServer (Freeroam + AI traffic) server on this panel: switch scenarios (track, time, WeatherFX weather, AI traffic, cars), power controls, live stats, audit log. Admins sign in with Discord, and Pelican decides who gets in. Runs the published Docker image: restart the server to update. https://github.com/sortifal/ac-server-control",
@@ -166,6 +166,16 @@
             "user_viewable": true,
             "user_editable": true,
             "rules": "required|in:0,1",
+            "field_type": "text"
+        },
+        {
+            "name": "Max upload size (MB)",
+            "description": "Largest mod archive you can upload. The archive is stored on this server's disk until it's read, so give the server at least this much disk. Uploading an extracted folder needs almost none.",
+            "env_variable": "MAX_UPLOAD_MB",
+            "default_value": "4096",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:1|max:20000",
             "field_type": "text"
         },
         {

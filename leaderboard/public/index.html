@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0b0b">
+<title>Leaderboard</title>
+<script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('srtbw-theme') || 'dark'); } catch (e) {}</script>
+<link rel="stylesheet" href="/srtbw/tokens.css">
+<link rel="stylesheet" href="/srtbw/bundle.css">
+<link rel="stylesheet" href="/lb.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="side">
+    <div class="brand"><div class="wordmark" id="wordmark">@server</div><div class="kicker">Leaderboard</div></div>
+    <nav id="nav"></nav>
+    <div class="foot">
+      <span class="status" id="live"></span>
+      <div class="acts"><button class="act" id="theme"></button><button class="act" id="adminBtn"></button></div>
+      <span class="version" id="version"></span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="topbar">
+      <div style="min-width:0">
+        <span class="kicker" id="kicker">Lap records</span>
+        <h1 id="title">Leaderboard</h1>
+      </div>
+      <div class="spacer"></div>
+      <label class="carsel" id="carWrap" style="display:none">Car<select id="car"></select></label>
+    </div>
+
+    <div class="stats four" id="stats"></div>
+
+    <section class="box" id="boardBox">
+      <h3>Best laps <span class="r" id="boardNote"></span></h3>
+      <div id="board"></div>
+    </section>
+
+    <section class="box">
+      <h3>Recent laps <span class="r">all tracks</span></h3>
+      <div id="recent"></div>
+    </section>
+  </main>
+</div>
+
+<div class="drawer" id="loginDrawer"><form class="sheet login" id="loginForm" onsubmit="return false">
+  <span class="kicker">Leaderboard</span>
+  <h2>Admin</h2>
+  <p class="sec-p">Sign in to remove a lap that shouldn't count.</p>
+  <label>Password<input type="password" id="pw" autocomplete="current-password"></label>
+  <div class="tb-actions"><button class="btn primary noarrow" id="loginBtn" type="submit">Sign in</button><button class="btn ghost" type="button" id="loginCancel">Cancel</button></div>
+</form></div>
+
+<script src="/srtbw/bundle.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = ms => { const m = Math.floor(ms / 60000), s = ((ms % 60000) / 1000).toFixed(3); return m ? m + ':' + s.padStart(6, '0') : s; };
+const gap = ms => ms ? '+' + (ms >= 60000 ? fmt(ms) : (ms / 1000).toFixed(3)) : '';
+const when = t => { const d = (Date.now() - t) / 1000; return d < 60 ? 'just now' : d < 3600 ? Math.floor(d / 60) + 'm ago' : d < 86400 ? Math.floor(d / 3600) + 'h ago' : d < 86400 * 7 ? Math.floor(d / 86400) + 'd ago' : new Date(t).toLocaleDateString(); };
+const pretty = id => String(id || '').replace(/^(ks|rt|acf|gt|fsr|btcc|t78|asw)_/i, '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+const carName = id => pretty(id);
+const key = (t, l) => t + '/' + (l || '');
+async function get(u) { const r = await fetch(u, { credentials: 'same-origin' }); if (!r.ok) throw new Error(r.statusText); return r.json(); }
+function toast(msg, err) {
+  let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+let S = null, tracks = [], sel = null, car = '', emptyField = null;
+const hashSel = () => { const h = decodeURIComponent(location.hash.slice(1)); if (!h) return null; const [t, l = ''] = h.split('/'); return { track: t, layout: l }; };
+
+async function load() {
+  try {
+    [S, tracks] = await Promise.all([get('/api/status'), get('/api/tracks')]);
+    if (!sel) sel = hashSel() || (S.live.track ? { track: S.live.track, layout: S.live.layout || '' } : tracks[0] ? { track: tracks[0].track, layout: tracks[0].layout } : null);
+    renderSide();
+    await renderMain();
+    renderRecent(await get('/api/recent?limit=25'));
+  } catch (e) { toast('could not load: ' + e.message, true); }
+}
+
+function renderSide() {
+  const name = S.siteName || 'server';
+  $('wordmark').textContent = '@' + name.replace(/\s+/g, '_').toLowerCase();
+  document.title = name + ' · Leaderboard';
+  $('version').textContent = 'v ' + String(S.version).replace(/^main-(.{7}).*/, 'main·$1');
+  const l = S.live;
+  $('live').innerHTML = S.receiving && l.track
+    ? `<span class="dot ok"></span>${esc(pretty(l.track))}${l.layout ? ' · ' + esc(l.layout) : ''} · ${S.connected.length} on track`
+    : l.track ? `<span class="dot warn"></span>no data lately · ${esc(pretty(l.track))}` : '<span class="dot warn"></span>waiting for the AC server';
+  $('theme').textContent = (localStorage.getItem('srtbw-theme') || 'dark') === 'dark' ? 'light theme' : 'dark theme';
+  $('adminBtn').textContent = S.admin ? 'log out' : S.adminEnabled ? 'admin' : '';
+  // track list: running track first, then most recent activity
+  const list = [...tracks];
+  if (l.track && !list.some(t => t.track === l.track && t.layout === (l.layout || ''))) list.unshift({ track: l.track, layout: l.layout || '', valid: 0, record: null });
+  list.sort((a, b) => (b.track === l.track && b.layout === (l.layout || '')) - (a.track === l.track && a.layout === (l.layout || '')));
+  $('nav').innerHTML = list.map((t, i) => {
+    const on = sel && t.track === sel.track && t.layout === sel.layout, running = t.track === l.track && t.layout === (l.layout || '');
+    return `<a class="${on ? 'on' : ''}" data-sel="${esc(key(t.track, t.layout))}"><span class="n">${String(i + 1).padStart(2, '0')}</span>
+      <span class="nt"><span>${esc(pretty(t.track))}${running ? ' <span class="badge g">live</span>' : ''}</span><small>${t.layout ? esc(t.layout) + ' · ' : ''}${t.record ? fmt(t.record.ms) : 'no laps yet'}</small></span></a>`;
+  }).join('') || '<span class="empty" style="padding:0 12px">No laps yet.</span>';
+}
+
+async function renderMain() {
+  if (!sel) { $('title').textContent = 'Leaderboard'; $('stats').innerHTML = ''; return emptyBoard('No laps yet. They appear here as soon as someone finishes a clean lap.'); }
+  const t = tracks.find(x => x.track === sel.track && x.layout === sel.layout) || { cars: [], valid: 0, laps: 0, drivers: 0 };
+  const running = S.live.track === sel.track && (S.live.layout || '') === sel.layout;
+  $('kicker').textContent = running ? 'Running now' : 'Lap records';
+  $('title').innerHTML = `${esc(pretty(sel.track))}${sel.layout ? ` <span>${esc(sel.layout)}</span>` : ''}`;
+  // car filter
+  $('carWrap').style.display = t.cars && t.cars.length > 1 ? '' : 'none';
+  if (car && !(t.cars || []).includes(car)) car = '';
+  $('car').innerHTML = `<option value="">All cars</option>` + (t.cars || []).map(c => `<option value="${esc(c)}" ${c === car ? 'selected' : ''}>${esc(carName(c))}</option>`).join('');
+  const rows = await get(`/api/board?track=${encodeURIComponent(sel.track)}&layout=${encodeURIComponent(sel.layout)}${car ? '&car=' + encodeURIComponent(car) : ''}`);
+  const rec = rows[0];
+  $('stats').innerHTML = [
+    ['Record', rec ? fmt(rec.ms) : '—', rec ? rec.driver : ''],
+    ['Drivers', rows.length, car ? carName(car) : 'ranked'],
+    ['Clean laps', rows.reduce((a, r) => a + r.laps, 0), t.laps > t.valid ? `${t.laps - t.valid} not ranked` : ''],
+    ['Last lap', t.last ? when(t.last) : '—', ''],
+  ].map(([k, v, s]) => `<div class="stat"><span class="lbl">${k}</span><b class="${k === 'Record' ? 'mono' : ''}">${esc(v)}</b>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('');
+  $('boardNote').textContent = `clean laps only, ${S.minLapSeconds}s minimum`;
+  if (!rows.length) return emptyBoard(running ? 'No clean laps here yet. Go set the first one.' : 'No clean laps on this layout yet.');
+  if (emptyField) { emptyField.destroy && emptyField.destroy(); emptyField = null; }
+  $('board').innerHTML = `<table class="board"><thead><tr><th class="num">#</th><th>Driver</th><th>Car</th><th class="num">Best lap</th><th class="num">Gap</th><th class="num">Laps</th><th>Set</th>${S.admin ? '<th></th>' : ''}</tr></thead><tbody>${rows.map(r => `
+    <tr class="${r.rank === 1 ? 'first' : ''}"><td class="num mono">${r.rank}</td><td>${esc(r.driver)}</td><td class="muted">${esc(carName(r.car))}</td>
+    <td class="num mono time">${fmt(r.ms)}</td><td class="num mono muted">${gap(r.gap)}</td><td class="num mono muted">${r.laps}</td><td class="muted t">${when(r.at)}</td>
+    ${S.admin ? `<td class="num"><button class="act" data-del="${r.id}" data-what="${esc(fmt(r.ms) + ' by ' + r.driver)}">remove</button></td>` : ''}</tr>`).join('')}</tbody></table>`;
+}
+function emptyBoard(text) {
+  $('board').innerHTML = `<div class="emptyfield ascii fade" id="ef" data-ascii="orbit"><div class="emptytext">${esc(text)}</div></div>`;
+  emptyField = SRTBW.ascii($('ef'), { mode: 'orbit', speed: 0.5 });
+}
+function renderRecent(list) {
+  $('recent').innerHTML = !list.length ? '<div class="empty">Nothing yet.</div>' : `<table class="board"><tbody>${list.map(l => `
+    <tr><td class="t muted">${when(l.at)}</td><td>${esc(l.driver)}</td><td class="muted">${esc(pretty(l.track))}${l.layout ? ' · ' + esc(l.layout) : ''}</td>
+    <td class="muted">${esc(carName(l.car))}</td><td class="num mono ${l.valid ? '' : 'muted strike'}">${fmt(l.ms)}</td>
+    <td>${l.record ? '<span class="badge g">record</span>' : l.pb ? '<span class="badge">personal best</span>' : !l.valid ? `<span class="badge">${l.unknown ? 'driver unknown' : l.cuts ? l.cuts + ' cut' + (l.cuts > 1 ? 's' : '') : 'not ranked'}</span>` : ''}</td>
+    ${S.admin ? `<td class="num"><button class="act" data-del="${l.id}" data-what="${esc(fmt(l.ms) + ' by ' + l.driver)}">remove</button></td>` : ''}</tr>`).join('')}</tbody></table>`;
+}
+
+// ---------- events ----------
+$('nav').addEventListener('click', e => { const a = e.target.closest('[data-sel]'); if (!a) return; const [t, l = ''] = a.dataset.sel.split('/'); sel = { track: t, layout: l }; car = ''; location.hash = encodeURIComponent(a.dataset.sel); renderSide(); renderMain(); });
+$('car').onchange = e => { car = e.target.value; renderMain(); };
+$('theme').onclick = () => { const t = (localStorage.getItem('srtbw-theme') || 'dark') === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('srtbw-theme', t); } catch (e) {} renderSide(); };
+$('adminBtn').onclick = async () => {
+  if (S.admin) { await fetch('/api/admin/logout', { method: 'POST' }); return load(); }
+  $('loginDrawer').classList.add('on'); setTimeout(() => $('pw').focus(), 50);
+};
+$('loginCancel').onclick = () => $('loginDrawer').classList.remove('on');
+$('loginBtn').onclick = async () => {
+  const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) });
+  if (!r.ok) return toast((await r.json().catch(() => ({}))).error || 'sign-in failed', true);
+  $('loginDrawer').classList.remove('on'); $('pw').value = ''; toast('signed in'); load();
+};
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-del]'); if (!b) return;
+  if (!confirm(`Remove the lap ${b.dataset.what}? It won't count any more.`)) return;
+  const r = await fetch('/api/admin/laps/' + b.dataset.del, { method: 'DELETE', headers: { 'X-Requested-With': 'acl' } });
+  if (!r.ok) return toast('could not remove the lap', true);
+  toast('lap removed'); load();
+});
+window.addEventListener('hashchange', () => { const h = hashSel(); if (h) { sel = h; renderSide(); renderMain(); } });
+load(); setInterval(load, 15000);
+</script>
+</body>
+</html>

@@ -160,7 +160,8 @@ async function render(sc) {
   const models = [...new Set([...(sc.playerCars || []), ...(sc.trafficCars || [])].map(c => c.model))];
   let skins = {};
   try { skins = await carSkins(backend, models); } catch { /* skins optional */ }
-  return { before: files, after: ac.renderScenario(sc, files, { skins, defaultCspVersion: S().settings.defaultCspVersion }) };
+  return { before: files, after: ac.renderScenario(sc, files, { skins, defaultCspVersion: S().settings.defaultCspVersion,
+    udpPluginAddress: (env.LEADERBOARD_UDP_ADDRESS || '').trim(), udpPluginLocalPort: (env.AC_PLUGIN_LOCAL_PORT || '').trim() }) };
 }
 async function applyScenario(id, by) {
   if (applying) throw new Error('Another apply is in progress');
@@ -322,6 +323,7 @@ async function route(req, res) {
       join: PUBLIC_IP ? { ip: PUBLIC_IP, httpPort: env.PUBLIC_HTTP_PORT || '8081', url: `https://acstuff.club/s/q:race/online/join?ip=${encodeURIComponent(PUBLIC_IP)}&httpPort=${encodeURIComponent(env.PUBLIC_HTTP_PORT || '8081')}` } : null,
       siteName: SITE_NAME,
       version: APP_VERSION,
+      leaderboardUrl: (env.LEADERBOARD_URL || '').trim() || null,
     });
   }
   if (p === '/api/admin/content/scan' && m === 'POST') {

@@ -4,7 +4,7 @@
         "version": "PTDL_v2",
         "update_url": "https://raw.githubusercontent.com/sortifal/ac-server-control/main/egg/egg-ac-server-control.json"
     },
-    "exported_at": "2026-12-07T16:43:49+00:00",
+    "exported_at": "2026-12-08T11:53:19+00:00",
     "name": "AC Server Control",
     "author": "sortifal@users.noreply.github.com",
     "description": "Admin dashboard for an AssettoServer (Freeroam + AI traffic) server on this panel: switch scenarios (track, time, WeatherFX weather, AI traffic, cars), power controls, live stats, audit log. Admins sign in with Discord, and Pelican decides who gets in. Runs the published Docker image: restart the server to update. https://github.com/sortifal/ac-server-control",
@@ -166,6 +166,36 @@
             "user_viewable": true,
             "user_editable": true,
             "rules": "required|in:0,1",
+            "field_type": "text"
+        },
+        {
+            "name": "Leaderboard UDP address",
+            "description": "Optional. ip:port of the AC Leaderboard server (e.g. 86.221.219.158:8090). Written to the AC server's UDP_PLUGIN_ADDRESS on every apply, so it sends lap times to the leaderboard.",
+            "env_variable": "LEADERBOARD_UDP_ADDRESS",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "AC plugin local port",
+            "description": "Optional. A spare allocation of the AC server, written to its UDP_PLUGIN_LOCAL_PORT. Lets the leaderboard identify drivers who joined before it started.",
+            "env_variable": "AC_PLUGIN_LOCAL_PORT",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|numeric",
+            "field_type": "text"
+        },
+        {
+            "name": "Leaderboard URL",
+            "description": "Optional. Public address of the leaderboard, linked in the sidebar.",
+            "env_variable": "LEADERBOARD_URL",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:255",
             "field_type": "text"
         },
         {

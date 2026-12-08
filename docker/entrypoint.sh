@@ -3,7 +3,7 @@
 # Standalone (docker run / compose) there is no $STARTUP, so we just run the app.
 cd /home/container 2>/dev/null || cd /app
 mkdir -p "${DATA_DIR:-/home/container/data}" 2>/dev/null || true
-echo "AC Server Control ${APP_VERSION:-dev}"
+echo "${APP_NAME:-AC Server Control} ${APP_VERSION:-dev}"
 if [ -n "${STARTUP}" ]; then
   MODIFIED_STARTUP=$(echo "${STARTUP}" | sed -e 's/{{/${/g' -e 's/}}/}/g')
   MODIFIED_STARTUP=$(eval echo "${MODIFIED_STARTUP}")

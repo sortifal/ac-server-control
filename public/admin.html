@@ -39,6 +39,7 @@
       <a data-tab="content"><span class="n">03</span>Content</a>
       <a data-tab="log"><span class="n">04</span>Log</a>
       <a data-tab="health"><span class="n">05</span>Healthcheck</a>
+      <a id="lbLink" href="#" target="_blank" rel="noopener" style="display:none"><span class="n">↗</span>Leaderboard</a>
     </nav>
     <div class="foot">
       <span class="status" id="sideStatus"></span>
@@ -199,7 +200,7 @@ function go(tab) {
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + tab));
   history.replaceState(null, '', '#' + tab);
 }
-document.querySelectorAll('#nav a').forEach(a => a.onclick = () => go(a.dataset.tab));
+document.querySelectorAll('#nav a[data-tab]').forEach(a => a.onclick = () => go(a.dataset.tab));
 if (location.hash) go({ activity: 'log', diag: 'health' }[location.hash.slice(1)] || location.hash.slice(1));
 async function refresh() { O = await api('GET', '/api/admin/overview'); renderAll(); }
 function scName(id) { const s = O.scenarios.find(x => x.id === id); return s ? s.name : (id ? '(deleted)' : '—'); }
@@ -214,6 +215,7 @@ function renderAll() {
   const name = String(O.siteName || 'server');
   $('wordmark').textContent = '@' + name.replace(/\s+/g, '_').toLowerCase();
   document.title = name + ' · Admin Panel';
+  if (O.leaderboardUrl) { $('lbLink').href = O.leaderboardUrl; $('lbLink').style.display = ''; }
   $('version').textContent = O.version ? 'v ' + String(O.version).replace(/^main-(.{7}).*/, 'main·$1') : '';
   $('sideStatus').innerHTML = `<span class="dot ${stDot}"></span>server ${esc(st)}${l.online ? ` · ${esc(l.clients)}/${esc(l.maxClients)}` : ''}`;
   const me = O.me || {};

@@ -63,6 +63,13 @@ egg = {
         var("Public server IP", "PUBLIC_SERVER_IP", "IP players connect to (Join server button). Optional.", "", "nullable|string|max:64"),
         var("Public HTTP port", "PUBLIC_HTTP_PORT", "The AC server's HTTP port.", "8081", "nullable|numeric"),
         var("Behind reverse proxy", "TRUST_PROXY", "1 if a reverse proxy / Cloudflare sits in front, else 0.", "1", "required|in:0,1"),
+        var("Leaderboard UDP address", "LEADERBOARD_UDP_ADDRESS",
+            "Optional. ip:port of the AC Leaderboard server (e.g. 86.221.219.158:8090). Written to the AC server's "
+            "UDP_PLUGIN_ADDRESS on every apply, so it sends lap times to the leaderboard.", "", "nullable|string|max:64"),
+        var("AC plugin local port", "AC_PLUGIN_LOCAL_PORT",
+            "Optional. A spare allocation of the AC server, written to its UDP_PLUGIN_LOCAL_PORT. Lets the leaderboard "
+            "identify drivers who joined before it started.", "", "nullable|numeric"),
+        var("Leaderboard URL", "LEADERBOARD_URL", "Optional. Public address of the leaderboard, linked in the sidebar.", "", "nullable|string|max:255"),
         var("Max upload size (MB)", "MAX_UPLOAD_MB",
             "Largest mod archive you can upload. The archive is stored on this server's disk until it's read, "
             "so give the server at least this much disk. Uploading an extracted folder needs almost none.", "4096", "required|integer|min:1|max:20000"),

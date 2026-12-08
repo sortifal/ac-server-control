@@ -87,7 +87,7 @@ docker compose pull && docker compose up -d   # update
 1. **Import** `egg/egg-ac-leaderboard.json` (or its raw GitHub URL) in *Admin area → Eggs*.
 2. **Create a server** with it: one port (e.g. 8090), 128 MB RAM, 256 MB disk. That one port carries both the web page (TCP) and the lap data (UDP).
 3. **Point it at the AC server:** in the leaderboard server's Startup variables set **Panel URL**, **AC server ID** and **Client API key** (the same `pacc_` key as the panel). That's all it needs; the console line `Reading the AC server console through Pelican` confirms it.
-4. *Optional, UDP plugin instead/as well:* in the AC Server Control server's Startup variables:
+4. **Official route, the AC server sends laps itself (UDP plugin):** in the AC Server Control server's Startup variables (on every apply the panel then writes `UDP_PLUGIN_ADDRESS`, `UDP_PLUGIN_LOCAL_PORT` (11000 if empty/0) and AssettoServer's `EnableLegacyPluginInterface: true`, which AssettoServer needs before it sends anything):
    - **Leaderboard UDP address:** `<node-ip>:<leaderboard port>`, e.g. `86.221.219.158:8090`
    - **Leaderboard URL:** the leaderboard's public address, linked in the panel's sidebar
    - *Optional:* **AC plugin local port**. Add a spare allocation to the AC server (e.g. 9700) and put that port here, and `<node-ip>:9700` in the leaderboard's **AC server plugin address**. This lets the leaderboard identify drivers who were already connected when it started; without it, their laps are kept but not ranked until they rejoin.

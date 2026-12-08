@@ -4,7 +4,7 @@
         "version": "PTDL_v2",
         "update_url": "https://raw.githubusercontent.com/sortifal/ac-server-control/main/egg/egg-ac-server-control.json"
     },
-    "exported_at": "2026-12-08T11:53:19+00:00",
+    "exported_at": "2026-12-08T12:40:55+00:00",
     "name": "AC Server Control",
     "author": "sortifal@users.noreply.github.com",
     "description": "Admin dashboard for an AssettoServer (Freeroam + AI traffic) server on this panel: switch scenarios (track, time, WeatherFX weather, AI traffic, cars), power controls, live stats, audit log. Admins sign in with Discord, and Pelican decides who gets in. Runs the published Docker image: restart the server to update. https://github.com/sortifal/ac-server-control",
@@ -170,7 +170,7 @@
         },
         {
             "name": "Leaderboard UDP address",
-            "description": "Optional. ip:port of the AC Leaderboard server (e.g. 86.221.219.158:8090). Written to the AC server's UDP_PLUGIN_ADDRESS on every apply, so it sends lap times to the leaderboard.",
+            "description": "Optional. ip:port of the AC Leaderboard server as the AC server can reach it (e.g. 192.168.1.67:28002). On every apply the panel writes UDP_PLUGIN_ADDRESS, a UDP_PLUGIN_LOCAL_PORT and AssettoServer's EnableLegacyPluginInterface, so the AC server sends lap times to the leaderboard.",
             "env_variable": "LEADERBOARD_UDP_ADDRESS",
             "default_value": "",
             "user_viewable": true,
@@ -180,7 +180,7 @@
         },
         {
             "name": "AC plugin local port",
-            "description": "Optional. A spare allocation of the AC server, written to its UDP_PLUGIN_LOCAL_PORT. Lets the leaderboard identify drivers who joined before it started.",
+            "description": "Port the AC server listens on for plugin requests (UDP_PLUGIN_LOCAL_PORT). Empty or 0 = 11000. Give it an allocation only if the leaderboard should identify drivers who joined before it started.",
             "env_variable": "AC_PLUGIN_LOCAL_PORT",
             "default_value": "",
             "user_viewable": true,

@@ -122,3 +122,11 @@ button.trow:hover{background:var(--bg-2)}
 
 a.badge{text-decoration:none;margin-left:4px}
 a.badge:hover{color:var(--fg);border-color:var(--fg-2)}
+
+details.rg>summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline}
+details.rg>summary::-webkit-details-marker{display:none}
+details.rg>summary::before{content:'▸';color:var(--fg-3)}
+details.rg[open]>summary::before{content:'▾'}
+details.rg:not([open])>summary{margin-bottom:0}
+.rg-n{font:11px var(--font-mono);letter-spacing:.08em;text-transform:uppercase}
+.rg-grid{row-gap:var(--space-10)}

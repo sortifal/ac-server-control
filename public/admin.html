@@ -486,6 +486,46 @@ async function loadUploads() {
 let dropField = null;
 
 // ---------- scenario editor ----------
+// "More settings": difficulty, realism, grip, wind, sessions, server rules. Empty = keep server_cfg.ini's value.
+let RULEDEF = null;
+async function renderRules(values) {
+  const box = $('e-rules');
+  try { RULEDEF = await api('GET', '/api/admin/rules'); }
+  catch (e) { box.innerHTML = `<div class="group"><div class="gt">More settings</div>${dotMsg('bad', e.message)}</div>`; return; }
+  if (!box.isConnected) return;
+  const { rules, groups, presets, current } = RULEDEF;
+  const now = r => current[r.id];
+  const label = (r, v) => r.type === 'session' ? (v === 'on' ? 'on' : 'off') : r.type === 'select' ? ((r.options.find(([x]) => String(x) === String(v)) || [])[1] ?? v) : v + (r.unit ? ' ' + r.unit : '');
+  const field = r => {
+    const v = values[r.id] ?? '', cur = now(r), keep = cur !== undefined ? `keep (${esc(label(r, cur))})` : 'keep current';
+    const lbl = `<span>${esc(r.label)}${r.unit && r.type === 'number' ? ` <span class="muted">· ${esc(r.unit)}</span>` : ''}</span>`;
+    let input;
+    if (r.type === 'session') input = `<select data-rule="${r.id}"><option value="">${keep}</option><option value="on" ${v === 'on' ? 'selected' : ''}>On</option><option value="off" ${v === 'off' ? 'selected' : ''}>Off</option></select>`;
+    else if (r.type === 'select') input = `<select data-rule="${r.id}"><option value="">${keep}</option>${r.options.map(([x, t]) => `<option value="${x}" ${String(v) === String(x) ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+    else input = `<input data-rule="${r.id}" ${r.type === 'number' ? `type="number" ${r.min != null ? `min="${r.min}"` : ''} ${r.max != null ? `max="${r.max}"` : ''}` : `maxlength="${r.max || 200}"`} value="${esc(v)}" placeholder="${cur !== undefined ? 'now ' + esc(cur) : esc(r.placeholder || 'keep current')}">`;
+    return `<label>${lbl}${input}${r.hint ? `<span class="hint">${esc(r.hint)}</span>` : ''}</label>`;
+  };
+  const set = g => rules.filter(r => r.g === g && values[r.id] != null && values[r.id] !== '').length;
+  box.innerHTML = Object.entries(groups).map(([g, title]) => `
+    <details class="group rg" ${set(g) ? 'open' : ''}><summary class="gt">${esc(title)} <span class="muted rg-n" data-g="${g}">${set(g) ? set(g) + ' set' : ''}</span></summary>
+      ${presets[g] ? `<div class="row"><label>Preset<select data-preset="${g}"><option value="">pick one to fill the fields</option>${Object.keys(presets[g]).map(n => `<option>${esc(n)}</option>`).join('')}</select></label></div>` : ''}
+      <div class="row rg-grid">${rules.filter(r => r.g === g).map(field).join('')}</div>
+      ${g === 'sess' ? '<span class="hint">Session fields only apply to sessions that are on. The server always keeps at least one session.</span>' : ''}
+    </details>`).join('') + '<span class="hint" style="display:block;margin:-6px 0 var(--space-14)">Empty fields keep what server_cfg.ini has now.</span>';
+  box.dataset.ready = '1';
+  const count = () => box.querySelectorAll('.rg-n').forEach(n => { const k = [...box.querySelectorAll(`[data-rule]`)].filter(el => rules.find(r => r.id === el.dataset.rule).g === n.dataset.g && el.value !== '').length; n.textContent = k ? k + ' set' : ''; });
+  box.oninput = box.onchange = e => {
+    const ps = e.target.closest('[data-preset]');
+    if (ps && ps.value) {
+      for (const [k, v] of Object.entries(presets[ps.dataset.preset][ps.value])) {
+        const r = rules.find(x => x.id === k || (x.g === ps.dataset.preset && x.k === k)) || rules.find(x => x.k === k);
+        const el = r && box.querySelector(`[data-rule="${r.id}"]`); if (el) el.value = String(v);
+      }
+      ps.value = '';
+    }
+    count();
+  };
+}
 function carRows(kind, list) {
   const cars = (O.content && O.content.cars) || [];
   const opts = sel => `<option value="">car</option>` + [...new Set([...cars, sel].filter(Boolean))].map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('');
@@ -522,6 +562,7 @@ function openEditor(sc) {
         <label>Ambient °C<input type="number" id="e-ambientTemp" value="${esc(d.ambientTemp ?? '')}" placeholder="keep current"></label>
       </div>
     </div>
+    <div id="e-rules"><div class="group"><div class="gt">More settings</div><span class="muted">Loading.</span></div></div>
     <div class="group"><div class="gt">AI traffic</div>
       <label class="inline"><input type="checkbox" id="e-tEnabled" ${d.traffic.enabled ? 'checked' : ''}> Enable AI traffic</label>
       <div class="row">
@@ -549,6 +590,7 @@ function openEditor(sc) {
       <button class="btn ghost" id="e-cancel">Cancel</button><button class="btn primary noarrow" id="e-save">Save</button>
     </div>`;
   $('drawer').classList.add('on');
+  renderRules(d.rules || {});
 
   const showAi = () => {
     if (noContent) return;
@@ -580,6 +622,8 @@ function openEditor(sc) {
       traffic: { enabled: $('e-tEnabled').checked, maxAiTargetCount: $('e-tMax').value, aiPerPlayerTargetCount: $('e-tPer').value, twoWayTraffic: $('e-tTwo').checked, density: $('e-tDensity').value },
       playerCars: cars('e-players'), trafficCars: cars('e-traffic'), extraOverrides: $('e-extraOverrides').value,
     };
+    // only send rules once the settings list has loaded, otherwise the saved ones are kept
+    if ($('e-rules').dataset.ready) body.rules = Object.fromEntries([...document.querySelectorAll('[data-rule]')].map(el => [el.dataset.rule, el.value]).filter(([, v]) => v !== ''));
     try {
       const r = await api('POST', '/api/admin/scenarios', body);
       toast(r.validation.errors.length ? 'saved, not ready: ' + r.validation.errors[0] : 'saved', r.validation.errors.length > 0);

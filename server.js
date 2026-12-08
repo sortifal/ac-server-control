@@ -17,6 +17,7 @@ const { scanContent, carSkins } = require('./lib/content');
 const ac = require('./lib/acconfig');
 const { Importer } = require('./lib/importer');
 const { s3FromEnv } = require('./lib/s3');
+const rules = require('./lib/rules');
 
 const PORT = Number(env.PORT || env.SERVER_PORT || 8080); // SERVER_PORT is set by Pelican/Wings
 const ADMIN_PASSWORD = env.ADMIN_PASSWORD || '';
@@ -283,6 +284,7 @@ function sanitizeScenario(b, existing = {}) {
     playerCars: cars(b.playerCars),
     trafficCars: cars(b.trafficCars),
     extraOverrides: String(b.extraOverrides || '').slice(0, 4000),
+    rules: b.rules !== undefined ? rules.sanitizeRules(b.rules) : (existing.rules || {}),
   };
 }
 
@@ -364,6 +366,12 @@ async function route(req, res) {
       version: APP_VERSION,
       leaderboardUrl: (env.LEADERBOARD_URL || '').trim() || null,
     });
+  }
+  // settings list for the scenario editor, with what server_cfg.ini has now
+  if (p === '/api/admin/rules' && m === 'GET') {
+    let current = {};
+    try { current = rules.currentRules(ac.parseIni(await backend.read('cfg/server_cfg.ini'))); } catch (e) { log('Reading server_cfg.ini for rules:', e.message); }
+    return send(res, 200, { rules: rules.RULES, groups: rules.GROUPS, presets: rules.PRESETS, current });
   }
   if (p === '/api/admin/content/scan' && m === 'POST') {
     st.content = await scanContent(backend); store.save();

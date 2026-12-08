@@ -78,6 +78,17 @@ docker compose pull && docker compose up -d   # update
 
 **Cars without data.acd** (shipped with an unpacked `data/` folder, e.g. "track builds"): the panel packs `data.acd` itself, like Content Manager's *Pack data*, so AssettoServer can check the car. The same `data.acd` goes into the Content Manager download. Drivers who installed the car by hand need that `data.acd` in their car folder too, or the server rejects them for a checksum mismatch.
 
+## Scenario settings
+
+Besides track, time, weather and cars, each scenario has **More settings** (all optional, empty = keep what `server_cfg.ini` has):
+
+- **Difficulty and assists:** ABS, traction control, stability control, auto clutch, tyre blankets (warm tyres), virtual mirror. Presets: Casual, Realistic, Hardcore.
+- **Realism:** damage, fuel use, tyre wear, wheels allowed off track, ballast, allowed tyres.
+- **Track grip** (dynamic track): start grip, randomness, grip kept between sessions, laps per +1%. Presets from Optimum to Dusty.
+- **Temperature and wind:** road vs air, variations, wind speed and direction.
+- **Sessions:** practice, qualifying and race on/off with their length and joining rules, loop, pickup mode, jump-start rule, pit window, reverse grid…
+- **Server rules:** vote quorums, vote duration, what happens to kicked players, contact limit.
+
 ## Content Manager downloads (S3 bucket)
 
 Players who don't have a car or track get a **Download** button in Content Manager when the server publishes links in `cfg/cm_content/content.json`. The panel does it for you when an S3 bucket is configured (RustFS, MinIO, Garage, AWS…):

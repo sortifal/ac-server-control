@@ -49,7 +49,8 @@ function recordLap(carId, ms, cuts, who) {
     (lap.record ? ' NEW RECORD' : lap.pb ? ' personal best' : ''));
 }
 
-udp.on('message', buf => {
+udp.on('message', (buf, from) => {
+  if (!packets) log(`Receiving AC server data from ${from.address}:${from.port} (first message id ${buf[0]})`);
   lastPacketAt = Date.now(); packets++;
   let m;
   try { m = acsp.parse(buf); } catch (e) { log('Bad plugin packet:', e.message, 'id', buf[0]); return; }
@@ -94,7 +95,8 @@ udp.on('message', buf => {
 });
 udp.on('error', e => log('UDP error:', e.message));
 udp.bind(UDP_PORT, () => {
-  log(`Listening for AC server lap data on UDP ${UDP_PORT}`);
+  log(`Listening for AC server lap data on UDP ${UDP_PORT}. Set the AC server's UDP_PLUGIN_ADDRESS to <this server's ip>:${UDP_PORT}`);
+  setTimeout(() => { if (!packets) log('Nothing received from the AC server yet: check its UDP_PLUGIN_ADDRESS, then restart it (a new session start is sent on every start).'); }, 120000);
   if (acTarget) { sendToAc(acsp.getSessionInfo(-1)); for (let i = 0; i < 64; i++) sendToAc(acsp.getCarInfo(i)); }
 });
 

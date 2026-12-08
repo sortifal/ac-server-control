@@ -76,6 +76,8 @@ docker compose pull && docker compose up -d   # update
 - After the **first** build, open the package on GitHub (*Profile → Packages → ac-server-control → Package settings*) and set its visibility to **Public**, so Wings can pull it without credentials.
 - The egg is generated: `python3 tools/build-egg.py`
 
+**Cars without data.acd** (shipped with an unpacked `data/` folder, e.g. "track builds"): the panel packs `data.acd` itself, like Content Manager's *Pack data*, so AssettoServer can check the car. The same `data.acd` goes into the Content Manager download. Drivers who installed the car by hand need that `data.acd` in their car folder too, or the server rejects them for a checksum mismatch.
+
 ## Content Manager downloads (S3 bucket)
 
 Players who don't have a car or track get a **Download** button in Content Manager when the server publishes links in `cfg/cm_content/content.json`. The panel does it for you when an S3 bucket is configured (RustFS, MinIO, Garage, AWS…):

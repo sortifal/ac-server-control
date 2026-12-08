@@ -351,7 +351,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(
 function closeDrawer() { $('drawer').classList.remove('on'); }
 
 // ---------- content uploads ----------
-const SERVER_FILE = /(^|\/)(data\.acd|data\/surfaces\.ini|data\/car\.ini|ai\/fast_lane\.aip?|models[^/]*\.ini|ui_track\.json)$/i;
+const SERVER_FILE = /(^|\/)(data\.acd|data\/[^/]+|ai\/fast_lane\.aip?|models[^/]*\.ini|ui_track\.json)$/i;
 const CHUNK = 16 * 1048576;
 let jobs = []; // {id, name, kind, size, sent, state, result, error, local}
 const fmtMB = b => b >= 1048576 ? (b / 1048576).toFixed(b >= 104857600 ? 0 : 1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
@@ -364,7 +364,7 @@ function renderUploads() {
     const r = j.result;
     const found = r ? [
       ...r.tracks.map(t => `<div class="found"><span class="lbl">Track</span><span><b>${esc(t.id)}</b>${t.exists ? ' <span class="badge">update</span>' : ''}</span><span class="muted">${t.layouts.map(l => `${esc(l.id || 'default')}${l.pitboxes ? ' · ' + l.pitboxes + ' pits' : ''}${l.ai ? '' : ' · no AI line'}`).join(', ')}</span></div>`),
-      ...r.cars.map(c => `<div class="found"><span class="lbl">Car</span><span><b>${esc(c.id)}</b>${c.exists ? ' <span class="badge">update</span>' : ''}</span><span class="muted">${c.checksum ? 'data.acd' : 'no data.acd: the server can\'t check this car'}</span></div>`),
+      ...r.cars.map(c => `<div class="found"><span class="lbl">Car</span><span><b>${esc(c.id)}</b>${c.exists ? ' <span class="badge">update</span>' : ''}</span><span class="muted">${c.packed ? 'data.acd packed from its data folder' : c.checksum ? 'data.acd' : 'no data.acd: the server can\'t check this car'}</span></div>`),
       ...(r.packs || []).map(p => `<div class="found"><span class="lbl">Download</span><span>${esc(p.id)}.zip</span><span class="muted">${fmtMB(p.bytes)}, ${p.files} files${p.version ? ', v' + esc(p.version) : ''}${(r.links || []).some(l => l.id === p.id) ? ' · published for Content Manager' : ' · for Content Manager'}</span></div>`),
       ...r.problems.map(p => dotMsg('warn', p)),
     ].join('') : '';
@@ -411,7 +411,7 @@ async function uploadFolder(name, entries) { // entries: [{path, file}]
   const keep = entries.filter(e => !junk.test(e.path) && ((O && O.clientPacks) || SERVER_FILE.test(e.path)));
   const j = { name, kind: 'folder', size: keep.reduce((a, e) => a + e.file.size, 0), files: keep.length, sent: 0, state: 'uploading', local: true };
   jobs.unshift(j); renderUploads();
-  if (!keep.length) return updateJob(j, { state: 'failed', error: 'No car (data.acd) or track (data/surfaces.ini) in this folder' });
+  if (!keep.length) return updateJob(j, { state: 'failed', error: 'No car (data.acd or data/car.ini) or track (data/surfaces.ini) in this folder' });
   try {
     const u = await api('POST', '/api/admin/uploads', { kind: 'folder', name });
     j.id = u.id;

@@ -90,7 +90,7 @@ function renderSide() {
   $('version').textContent = 'v ' + String(S.version).replace(/^main-(.{7}).*/, 'main·$1');
   const l = S.live;
   $('live').innerHTML = S.receiving && l.track
-    ? `<span class="dot ok"></span>${esc(pretty(l.track))}${l.layout ? ' · ' + esc(l.layout) : ''} · ${S.connected.length} on track`
+    ? `<span class="dot ok"></span>${esc(pretty(l.track))}${l.layout ? ' · ' + esc(l.layout) : ''}${S.connected.length ? ` · ${S.connected.length} on track` : ''}`
     : l.track ? `<span class="dot warn"></span>no data lately · ${esc(pretty(l.track))}`
     : S.packets ? '<span class="dot warn"></span>receiving, waiting for a session start' : '<span class="dot bad"></span>nothing received from the AC server';
   $('theme').textContent = (localStorage.getItem('srtbw-theme') || 'dark') === 'dark' ? 'light theme' : 'dark theme';

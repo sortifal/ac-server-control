@@ -11,6 +11,7 @@ const path = require('path');
 const crypto = require('crypto');
 const acsp = require('./lib/acsp');
 const { Laps } = require('./lib/laps');
+const { PelicanConsole, parseLine } = require('./lib/console');
 
 const env = process.env;
 const PORT = Number(env.PORT || env.SERVER_PORT || 8090);
@@ -41,8 +42,13 @@ if (AC_PLUGIN) { const m = AC_PLUGIN.match(/^(.+):(\d+)$/); if (m) acTarget = { 
 const sendToAc = buf => { if (acTarget) udp.send(buf, acTarget.port, acTarget.host, err => err && log('Plugin request failed:', err.message)); };
 
 const pendingLaps = new Map(); // carId -> [lap...] waiting for CAR_INFO
+const recentRecorded = []; // {ms, name, at}: the same lap can arrive from UDP and from the console
 function recordLap(carId, ms, cuts, who) {
-  if (!live.track) { log(`Lap ignored (track unknown yet): car ${carId} ${ms} ms`); return; }
+  if (!live.track) { log(`Lap ignored (track unknown yet): ${who.name || 'car ' + carId} ${ms} ms`); return; }
+  const now = Date.now();
+  while (recentRecorded.length && now - recentRecorded[0].at > 30000) recentRecorded.shift();
+  if (recentRecorded.some(r => r.ms === ms && (r.name === who.name || !r.name || !who.name))) return;
+  recentRecorded.push({ ms, name: who.name, at: now });
   const lap = laps.add({ track: live.track, layout: live.layout, driver: who.name, guid: who.guid, car: who.car, ms, cuts, session: live.session, unknown: !!who.unknown });
   log(`Lap ${fmt(ms)} by ${lap.driver} (${lap.car}) on ${lap.track}${lap.layout ? '/' + lap.layout : ''}` +
     (lap.valid ? '' : lap.unknown ? ' [driver unknown, not ranked]' : cuts ? ` [${cuts} cut${cuts > 1 ? 's' : ''}, not ranked]` : ' [too short, not ranked]') +
@@ -100,6 +106,41 @@ udp.bind(UDP_PORT, () => {
   if (acTarget) { sendToAc(acsp.getSessionInfo(-1)); for (let i = 0; i < 64; i++) sendToAc(acsp.getCarInfo(i)); }
 });
 
+// ---------------- AC server console through Pelican (no plugin needed) ----------------
+const PANEL = (env.PELICAN_URL || '').trim(), PKEY = (env.PELICAN_API_KEY || '').trim().replace(/^["']|["']$/g, ''), PSERVER = (env.PELICAN_SERVER_ID || '').trim();
+let ac = null;
+const drivers = new Map(); // name -> { guid, car }
+async function readTrackFromConfig(reason) {
+  try {
+    const ini = await ac.readFile('/cfg/server_cfg.ini');
+    const get = k => { const m = ini.match(new RegExp('^[ \\t]*' + k + '[ \\t]*=[ \\t]*([^\\r\\n]*?)[ \\t]*$', 'mi')); return m ? m[1] : ''; };
+    const track = acsp.cleanTrack(get('TRACK')), layout = get('CONFIG_TRACK');
+    if (!track) return;
+    const changed = track !== live.track || layout !== live.layout;
+    live = { ...live, track, layout, serverName: get('NAME') || live.serverName, updatedAt: Date.now(), source: 'console' };
+    saveLive();
+    if (changed) log(`Track: ${track}${layout ? '/' + layout : ''} (${reason})`);
+  } catch (e) { log('Could not read the AC server config:', e.message); }
+}
+if (PANEL && PKEY && PSERVER) {
+  ac = new PelicanConsole({ panelUrl: PANEL, apiKey: PKEY, serverId: PSERVER, log });
+  ac.on('connected', () => readTrackFromConfig('read at connect'));
+  ac.on('line', line => {
+    const e = parseLine(line); if (!e) return;
+    if (e.type === 'start') { drivers.clear(); setTimeout(() => readTrackFromConfig('server started'), 1500); }
+    else if (e.type === 'session') { live.session = e.session; saveLive(); }
+    else if (e.type === 'attempt') drivers.set(e.name, { guid: e.guid, car: e.car });
+    else if (e.type === 'connected') {
+      const d = drivers.get(e.name) || {};
+      drivers.set(e.name, { guid: e.guid, car: d.car || e.carSkin.replace(/-[^-]*$/, '') });
+    } else if (e.type === 'lap') {
+      const d = drivers.get(e.name) || {};
+      recordLap(null, e.ms, e.cuts, { name: e.name, guid: d.guid || '', car: d.car || 'unknown' });
+    }
+  });
+  ac.start();
+} else log('PELICAN_URL / PELICAN_API_KEY / PELICAN_SERVER_ID not set: reading laps from the UDP plugin only');
+
 // ---------------- helpers ----------------
 function fmt(ms) { const m = Math.floor(ms / 60000), s = ((ms % 60000) / 1000).toFixed(3); return (m ? m + ':' + s.padStart(6, '0') : s); }
 function send(res, code, data, headers = {}) {
@@ -141,7 +182,8 @@ http.createServer(async (req, res) => {
       return send(res, 200, {
         siteName: SITE_NAME, version: VERSION, live,
         connected: [...cars.entries()].map(([id, c]) => ({ carId: id, name: c.name, car: c.car })),
-        receiving: lastPacketAt ? Date.now() - lastPacketAt < 5 * 60000 : false, lastPacketAt, packets, protocolVersion,
+        receiving: (ac && ac.connected) || (lastPacketAt ? Date.now() - lastPacketAt < 5 * 60000 : false), lastPacketAt, packets, protocolVersion,
+        console: ac ? { connected: ac.connected, lines: ac.lines, lastLineAt: ac.lastLineAt, error: ac.lastError } : null,
         udpPort: UDP_PORT, minLapSeconds: MIN_LAP_MS / 1000, admin: isAdmin(req), adminEnabled: !!ADMIN_PASSWORD,
       });
     }

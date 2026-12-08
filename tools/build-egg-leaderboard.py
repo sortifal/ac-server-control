@@ -17,8 +17,9 @@ egg = {
     "name": "AC Leaderboard",
     "author": "sortifal@users.noreply.github.com",
     "description": "Public lap-time leaderboard for an Assetto Corsa server (AssettoServer or acServer): best lap per driver "
-                   "for every track and layout, kept across restarts and track changes. Receives laps through the AC server's "
-                   "UDP plugin interface on this server's port (UDP), and serves the web page on the same port (TCP). "
+                   "for every track and layout, kept across restarts and track changes. Reads laps from the AC server's console "
+                   "through Pelican (set Panel URL, AC server ID and Client API key), and/or from the UDP plugin interface on "
+                   "this server's port. The web page is served on the same port (TCP). "
                    "https://github.com/sortifal/ac-server-control",
     "features": None,
     "docker_images": {"Latest (auto-update on restart)": f"{IMAGE}:latest"},
@@ -30,6 +31,11 @@ egg = {
         "container": "ghcr.io/parkervcp/installers:debian", "entrypoint": "bash"}},
     "variables": [
         var("Site name", "SITE_NAME", "Shown in the page header.", "SRT Traffic", "required|string|max:60"),
+        var("Panel URL", "PELICAN_URL", "Your Pelican panel address, e.g. https://panel.example.com. With the two settings below, "
+            "the leaderboard reads lap times from the AC server's console: no plugin setup needed.", "", "nullable|string|max:255"),
+        var("AC server ID", "PELICAN_SERVER_ID", "Short ID of the Assetto Corsa server, from its URL: /server/1a2b3c4d -> 1a2b3c4d", "", "nullable|string|max:64"),
+        var("Client API key", "PELICAN_API_KEY", "Account > API Keys (pacc_...). Same kind of key as the panel's; used to read the AC server's "
+            "console and its server_cfg.ini.", "", "nullable|string|max:255", viewable=False, editable=False),
         var("AC server plugin address", "AC_PLUGIN_ADDRESS",
             "Optional. ip:port where the AC server listens for plugin requests (its UDP_PLUGIN_LOCAL_PORT, "
             "needs its own allocation on the AC server), e.g. 86.221.219.158:9700. Lets the leaderboard identify "

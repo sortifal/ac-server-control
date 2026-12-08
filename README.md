@@ -80,18 +80,19 @@ docker compose pull && docker compose up -d   # update
 
 `AC Leaderboard` is a separate, public page with the best lap per driver for every track and layout. Laps are stored in the leaderboard server's `data/` folder, so they survive restarts, updates and track changes. It runs `ghcr.io/sortifal/ac-leaderboard:latest`.
 
-**How it gets lap times:** the AC server's UDP plugin interface. The AC server sends every completed lap, driver join and session change to the leaderboard. Only clean laps (no cuts, longer than the minimum) are ranked; the rest are kept and shown as not ranked.
+**How it gets lap times:** it reads the AC server's live console through Pelican (the same console you see in the panel): AssettoServer logs every lap (`Lap completed by NAME, N cuts, laptime MS`) and every driver join (with Steam ID and car). The current track comes from the AC server's `server_cfg.ini`, re-read whenever the server starts. The UDP plugin interface is also supported as a second source; a lap seen by both is counted once. Only clean laps (no cuts, longer than the minimum) are ranked; the rest are kept and shown as not ranked.
 
 **Setup**
 
 1. **Import** `egg/egg-ac-leaderboard.json` (or its raw GitHub URL) in *Admin area → Eggs*.
 2. **Create a server** with it: one port (e.g. 8090), 128 MB RAM, 256 MB disk. That one port carries both the web page (TCP) and the lap data (UDP).
-3. **Tell the panel where to send laps:** in the AC Server Control server's Startup variables:
+3. **Point it at the AC server:** in the leaderboard server's Startup variables set **Panel URL**, **AC server ID** and **Client API key** (the same `pacc_` key as the panel). That's all it needs; the console line `Reading the AC server console through Pelican` confirms it.
+4. *Optional, UDP plugin instead/as well:* in the AC Server Control server's Startup variables:
    - **Leaderboard UDP address:** `<node-ip>:<leaderboard port>`, e.g. `86.221.219.158:8090`
    - **Leaderboard URL:** the leaderboard's public address, linked in the panel's sidebar
    - *Optional:* **AC plugin local port**. Add a spare allocation to the AC server (e.g. 9700) and put that port here, and `<node-ip>:9700` in the leaderboard's **AC server plugin address**. This lets the leaderboard identify drivers who were already connected when it started; without it, their laps are kept but not ranked until they rejoin.
-4. Restart the panel and **apply a scenario** (this writes `UDP_PLUGIN_ADDRESS` / `UDP_PLUGIN_LOCAL_PORT` into `server_cfg.ini` and restarts the AC server).
-5. Drive a lap. The leaderboard's console logs every lap it receives, and the page's sidebar shows a green dot while data is coming in.
+5. Restart the panel and **apply a scenario** (this writes `UDP_PLUGIN_ADDRESS` / `UDP_PLUGIN_LOCAL_PORT` into `server_cfg.ini` and restarts the AC server).
+6. Drive a lap. The leaderboard's console logs every lap it receives, and the page's sidebar shows a green dot while data is coming in.
 
 **Admin:** set **Admin password** on the leaderboard server, then use *admin* at the bottom of the page to remove a lap that shouldn't count.
 

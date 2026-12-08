@@ -4,10 +4,10 @@
         "version": "PTDL_v2",
         "update_url": "https://raw.githubusercontent.com/sortifal/ac-server-control/main/egg/egg-ac-leaderboard.json"
     },
-    "exported_at": "2026-12-08T11:53:19+00:00",
+    "exported_at": "2026-12-08T12:40:15+00:00",
     "name": "AC Leaderboard",
     "author": "sortifal@users.noreply.github.com",
-    "description": "Public lap-time leaderboard for an Assetto Corsa server (AssettoServer or acServer): best lap per driver for every track and layout, kept across restarts and track changes. Receives laps through the AC server's UDP plugin interface on this server's port (UDP), and serves the web page on the same port (TCP). https://github.com/sortifal/ac-server-control",
+    "description": "Public lap-time leaderboard for an Assetto Corsa server (AssettoServer or acServer): best lap per driver for every track and layout, kept across restarts and track changes. Reads laps from the AC server's console through Pelican (set Panel URL, AC server ID and Client API key), and/or from the UDP plugin interface on this server's port. The web page is served on the same port (TCP). https://github.com/sortifal/ac-server-control",
     "features": null,
     "docker_images": {
         "Latest (auto-update on restart)": "ghcr.io/sortifal/ac-leaderboard:latest"
@@ -36,6 +36,36 @@
             "user_viewable": true,
             "user_editable": true,
             "rules": "required|string|max:60",
+            "field_type": "text"
+        },
+        {
+            "name": "Panel URL",
+            "description": "Your Pelican panel address, e.g. https://panel.example.com. With the two settings below, the leaderboard reads lap times from the AC server's console: no plugin setup needed.",
+            "env_variable": "PELICAN_URL",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "AC server ID",
+            "description": "Short ID of the Assetto Corsa server, from its URL: /server/1a2b3c4d -> 1a2b3c4d",
+            "env_variable": "PELICAN_SERVER_ID",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Client API key",
+            "description": "Account > API Keys (pacc_...). Same kind of key as the panel's; used to read the AC server's console and its server_cfg.ini.",
+            "env_variable": "PELICAN_API_KEY",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:255",
             "field_type": "text"
         },
         {

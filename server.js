@@ -16,6 +16,7 @@ const { Store } = require('./lib/store');
 const { scanContent, carSkins } = require('./lib/content');
 const ac = require('./lib/acconfig');
 const { Importer } = require('./lib/importer');
+const { s3FromEnv } = require('./lib/s3');
 
 const PORT = Number(env.PORT || env.SERVER_PORT || 8080); // SERVER_PORT is set by Pelican/Wings
 const ADMIN_PASSWORD = env.ADMIN_PASSWORD || '';
@@ -38,7 +39,9 @@ if (sso.enabled && !sso.pelicanCheck && !sso.allowIds.size) console.warn('WARNIN
 const backend = createBackend(env);
 const store = new Store(env.DATA_DIR || path.join(__dirname, 'data'));
 // mod uploads are kept next to the data folder until installed (needs disk space for big archives)
-const importer = new Importer({ dir: path.join(env.DATA_DIR || path.join(__dirname, 'data'), 'uploads'), backend, maxMb: Number(env.MAX_UPLOAD_MB || 4096), log: (...a) => log(...a) });
+let publisher = null, publisherError = null;
+try { publisher = s3FromEnv(env); } catch (e) { publisherError = e.message; }
+const importer = new Importer({ dir: path.join(env.DATA_DIR || path.join(__dirname, 'data'), 'uploads'), backend, maxMb: Number(env.MAX_UPLOAD_MB || 4096), log: (...a) => log(...a), publisher });
 const S = () => store.state;
 
 // ---------------- helpers ----------------
@@ -147,6 +150,41 @@ async function syncStartupVariables(after) {
   }
 }
 
+// ---------------- Content Manager downloads (cfg/cm_content/content.json) ----------------
+// Links of the cars and tracks published to the bucket are kept in the state and
+// written to content.json. It holds one "track" entry, for the track the server runs,
+// so it is rewritten on every apply. Entries written by hand are left alone.
+const CM_FILE = 'cfg/cm_content/content.json';
+const trackIdOf = v => String(v || '').replace(/^csp\/\d+\/\.\.\//, '').split('/').pop();
+async function writeCmContent(trackId, prevTrackId) {
+  const st = S();
+  const links = st.cmLinks || { cars: {}, tracks: {} };
+  if (!Object.keys(links.cars).length && !Object.keys(links.tracks).length) return null;
+  if (trackId === undefined) {
+    try { trackId = trackIdOf(ac.iniGet(ac.parseIni(await backend.read('cfg/server_cfg.ini')), 'SERVER', 'TRACK')); } catch { trackId = null; }
+  }
+  let cur = {};
+  const raw = await backend.read(CM_FILE).catch(() => '');
+  if (raw && raw.trim()) {
+    try { cur = JSON.parse(raw.replace(/^\uFEFF/, '')); }
+    catch { await backend.write('cfg/webui-backup/content.json', raw); log(`${CM_FILE} was not valid JSON: saved a copy to cfg/webui-backup and started a new one`); cur = {}; }
+  }
+  const entry = (old, l) => { const e = { ...(old && old.skins ? { skins: old.skins } : {}), url: l.url }; if (l.version) e.version = l.version; return e; };
+  cur.cars = cur.cars || {};
+  for (const [id, l] of Object.entries(links.cars)) cur.cars[id] = entry(cur.cars[id], l);
+  const t = trackId && links.tracks[trackId];
+  // a hand-written track link for the track we're leaving: keep it for when that track comes back
+  if (t && cur.track && cur.track.url && cur.track.url !== st.cmTrackUrl && prevTrackId && prevTrackId !== trackId && !links.tracks[prevTrackId]) {
+    links.tracks[prevTrackId] = { url: cur.track.url, version: cur.track.version || null, manual: true, at: Date.now() };
+    st.cmLinks = links;
+  }
+  if (t) cur.track = entry(t.manual ? null : cur.track, t);
+  else if (cur.track && st.cmTrackUrl && cur.track.url === st.cmTrackUrl) delete cur.track; // ours, for another track
+  st.cmTrackUrl = t ? t.url : null; store.save();
+  await backend.write(CM_FILE, JSON.stringify(cur, null, 2) + '\n');
+  return { track: t ? trackId : null, cars: Object.keys(links.cars).length };
+}
+
 // ---------------- apply ----------------
 async function readCfg() {
   const read = f => backend.read(f).catch(e => { if (e.code === 'ENOENT') return ''; throw e; });
@@ -184,6 +222,7 @@ async function applyScenario(id, by) {
       await backend.write('cfg/data_track_params.ini', after.trackParams);
     }
     await syncStartupVariables(after);
+    try { await writeCmContent(sc.track, trackIdOf(ac.iniGet(ac.parseIni(before.serverCfg), 'SERVER', 'TRACK'))); } catch (e) { log('Writing content.json failed:', e.message); }
     await backend.power('restart');
     const st = S();
     st.currentScenarioId = id;
@@ -317,7 +356,7 @@ async function route(req, res) {
     return send(res, 200, {
       backend: backend.kind, settings: st.settings, scenarios: st.scenarios.map(s => ({ ...s, validation: ac.validateScenario(s, st.content) })),
       currentScenarioId: st.currentScenarioId, lastApply: st.lastApply, history: st.history,
-      content: st.content, live: await liveInfo(), weatherTypes: ac.WEATHER_TYPES, applying,
+      content: st.content, cmLinks: st.cmLinks, clientPacks: !!publisher, live: await liveInfo(), weatherTypes: ac.WEATHER_TYPES, applying,
       me: { name: admin.name, avatar: admin.avatar || null, role: admin.role, pelican: admin.pelicanUser ? admin.pelicanUser.username : null },
       audit: (st.audit || []).slice(0, 100),
       join: PUBLIC_IP ? { ip: PUBLIC_IP, httpPort: env.PUBLIC_HTTP_PORT || '8081', url: `https://acstuff.club/s/q:race/online/join?ip=${encodeURIComponent(PUBLIC_IP)}&httpPort=${encodeURIComponent(env.PUBLIC_HTTP_PORT || '8081')}` } : null,
@@ -341,7 +380,7 @@ async function route(req, res) {
   }
   let mm;
   // ----- mod uploads -----
-  if (p === '/api/admin/uploads' && m === 'GET') return send(res, 200, { uploads: importer.list(), maxMb: Math.round(importer.max / 1048576) });
+  if (p === '/api/admin/uploads' && m === 'GET') return send(res, 200, { uploads: importer.list(), maxMb: Math.round(importer.max / 1048576), clientPacks: !!publisher });
   if (p === '/api/admin/uploads' && m === 'POST') {
     const b = await readBody(req);
     return send(res, 200, importer.create({ kind: b.kind, name: b.name, size: b.size }, admin.name));
@@ -359,11 +398,17 @@ async function route(req, res) {
   }
   if ((mm = p.match(/^\/api\/admin\/uploads\/([\w-]+)\/install$/)) && m === 'POST') {
     const u = importer.get(mm[1]);
-    const r = await importer.install(mm[1]);
-    const what = [...r.tracks.map(t => `${t.id} (${t.layouts.length} layout${t.layouts.length === 1 ? '' : 's'})`), ...r.cars.map(c => c.id)].join(', ');
-    audit(admin, `installed ${u.name}: ${what}`);
-    try { st.content = await scanContent(backend); store.save(); } catch (e) { log('Rescan after install failed:', e.message); }
-    return send(res, 200, r);
+    return send(res, 200, importer.install(mm[1], async r => {
+      const what = [...r.tracks.map(t => `${t.id} (${t.layouts.length} layout${t.layouts.length === 1 ? '' : 's'})`), ...r.cars.map(c => c.id)].join(', ');
+      audit(admin, `installed ${u.name}: ${what}` + (r.links.length ? ` (client download${r.links.length > 1 ? 's' : ''} published)` : ''));
+      if (r.links.length) {
+        const s2 = S(); s2.cmLinks = s2.cmLinks || { cars: {}, tracks: {} };
+        for (const l of r.links) s2.cmLinks[l.type === 'car' ? 'cars' : 'tracks'][l.id] = { url: l.url, version: l.version || null, at: Date.now() };
+        store.save();
+        try { r.cmContent = await writeCmContent(); } catch (e) { r.publishErrors.push('content.json: ' + e.message); }
+      }
+      try { S().content = await scanContent(backend); store.save(); } catch (e) { log('Rescan after install failed:', e.message); }
+    }));
   }
   if ((mm = p.match(/^\/api\/admin\/uploads\/([\w-]+)$/)) && m === 'DELETE') {
     importer.discard(mm[1]); return send(res, 200, { ok: true });
@@ -448,6 +493,10 @@ async function route(req, res) {
     } else add(!!sso.allowIds.size, 'Pelican Application API', 'PELICAN_APP_API_KEY not set' + (sso.allowIds.size ? ' (only ADMIN_DISCORD_IDS can log in)' : ''));
     if (AC_HTTP_URL) { liveCache.at = 0; const l = await liveInfo(); add(!!l.online, 'AssettoServer HTTP ' + AC_HTTP_URL, l.online ? `${l.clients}/${l.maxClients} players on ${l.track}` : 'not reachable'); }
     else add(false, 'AC_HTTP_URL', 'not set: player counts will not show');
+    if (publisher) {
+      try { const c = await publisher.check(); add(c.ok, 'Content Manager downloads (S3)', c.ok ? `bucket writable and public, links look like ${publisher.publicUrl(publisher.key('cars/<car>.zip'))}` : c.detail); }
+      catch (e) { add(false, 'Content Manager downloads (S3)', e.message); }
+    } else add(!publisherError, 'Content Manager downloads (S3)', publisherError || 'off (S3_ENDPOINT / S3_BUCKET not set)');
     return send(res, 200, out);
   }
 

@@ -119,3 +119,6 @@ button.trow:hover{background:var(--bg-2)}
   .stats.six .stat,.stats.six .stat:nth-child(3n){border-right:1px solid var(--line);margin-right:16px;border-bottom:1px solid var(--line)}
   .stats.six .stat:nth-child(2n){border-right:0;margin-right:0}
 }
+
+a.badge{text-decoration:none;margin-left:4px}
+a.badge:hover{color:var(--fg);border-color:var(--fg-2)}

@@ -4,7 +4,7 @@
         "version": "PTDL_v2",
         "update_url": "https://raw.githubusercontent.com/sortifal/ac-server-control/main/egg/egg-ac-server-control.json"
     },
-    "exported_at": "2026-12-08T12:40:55+00:00",
+    "exported_at": "2026-12-08T22:32:01+00:00",
     "name": "AC Server Control",
     "author": "sortifal@users.noreply.github.com",
     "description": "Admin dashboard for an AssettoServer (Freeroam + AI traffic) server on this panel: switch scenarios (track, time, WeatherFX weather, AI traffic, cars), power controls, live stats, audit log. Admins sign in with Discord, and Pelican decides who gets in. Runs the published Docker image: restart the server to update. https://github.com/sortifal/ac-server-control",
@@ -196,6 +196,76 @@
             "user_viewable": true,
             "user_editable": true,
             "rules": "nullable|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "S3 endpoint",
+            "description": "Optional, turns on Content Manager downloads: every car and track you upload is zipped to this S3 bucket (RustFS, MinIO...) and its link written to cfg/cm_content/content.json. API address, e.g. https://s3.example.com",
+            "env_variable": "S3_ENDPOINT",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "S3 bucket",
+            "description": "Bucket for the downloads. It must allow anonymous (public) download.",
+            "env_variable": "S3_BUCKET",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:63",
+            "field_type": "text"
+        },
+        {
+            "name": "S3 access key",
+            "description": "Access key with write access to the bucket.",
+            "env_variable": "S3_ACCESS_KEY",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "S3 secret key",
+            "description": "Secret key of that access key.",
+            "env_variable": "S3_SECRET_KEY",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": false,
+            "rules": "nullable|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "S3 region",
+            "description": "Region used for request signing. RustFS and MinIO accept us-east-1.",
+            "env_variable": "S3_REGION",
+            "default_value": "us-east-1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "S3 public URL",
+            "description": "Optional. Public address of the bucket as players download it, e.g. https://cdn.example.com/ac (default: <S3 endpoint>/<bucket>).",
+            "env_variable": "S3_PUBLIC_URL",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "S3 folder",
+            "description": "Optional folder inside the bucket, e.g. srt. Files go to <folder>/cars/<car>.zip and <folder>/tracks/<track>.zip.",
+            "env_variable": "S3_PREFIX",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:64",
             "field_type": "text"
         },
         {

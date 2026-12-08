@@ -71,6 +71,15 @@ egg = {
             "Port the AC server listens on for plugin requests (UDP_PLUGIN_LOCAL_PORT). Empty or 0 = 11000. "
             "Give it an allocation only if the leaderboard should identify drivers who joined before it started.", "", "nullable|numeric"),
         var("Leaderboard URL", "LEADERBOARD_URL", "Optional. Public address of the leaderboard, linked in the sidebar.", "", "nullable|string|max:255"),
+        var("S3 endpoint", "S3_ENDPOINT", "Optional, turns on Content Manager downloads: every car and track you upload is zipped to this "
+            "S3 bucket (RustFS, MinIO...) and its link written to cfg/cm_content/content.json. API address, e.g. https://s3.example.com", "", "nullable|string|max:255"),
+        var("S3 bucket", "S3_BUCKET", "Bucket for the downloads. It must allow anonymous (public) download.", "", "nullable|string|max:63"),
+        var("S3 access key", "S3_ACCESS_KEY", "Access key with write access to the bucket.", "", "nullable|string|max:128"),
+        var("S3 secret key", "S3_SECRET_KEY", "Secret key of that access key.", "", "nullable|string|max:255", **secret),
+        var("S3 region", "S3_REGION", "Region used for request signing. RustFS and MinIO accept us-east-1.", "us-east-1", "nullable|string|max:32"),
+        var("S3 public URL", "S3_PUBLIC_URL", "Optional. Public address of the bucket as players download it, e.g. https://cdn.example.com/ac "
+            "(default: <S3 endpoint>/<bucket>).", "", "nullable|string|max:255"),
+        var("S3 folder", "S3_PREFIX", "Optional folder inside the bucket, e.g. srt. Files go to <folder>/cars/<car>.zip and <folder>/tracks/<track>.zip.", "", "nullable|string|max:64"),
         var("Max upload size (MB)", "MAX_UPLOAD_MB",
             "Largest mod archive you can upload. The archive is stored on this server's disk until it's read, "
             "so give the server at least this much disk. Uploading an extracted folder needs almost none.", "4096", "required|integer|min:1|max:20000"),

@@ -119,7 +119,7 @@
               <button class="btn" id="pickFiles">Choose archives</button>
               <button class="btn" id="pickFolder">Choose folder</button>
             </div>
-            <span class="hint">Only the files a server needs are installed. A folder sends just those, so it's the fastest way.</span>
+            <span class="hint" id="dropHint">Only the files a server needs are installed. A folder sends just those, so it's the fastest way.</span>
           </div>
           <input type="file" id="fileIn" multiple hidden>
           <input type="file" id="folderIn" webkitdirectory multiple hidden>
@@ -283,7 +283,8 @@ function renderAll() {
   const aiCell = l => l.aiSpline ? `<span class="status"><span class="dot ok"></span>found, ${esc(l.aiAt)}</span>` : '<span class="status"><span class="dot bad"></span>missing</span>';
   $('trackCount').textContent = c ? c.tracks.length + ' tracks' : '';
   $('tracks').innerHTML = !c ? '<div class="empty">Not scanned yet.</div>' : !c.tracks.length ? '<div class="empty">No tracks found.</div>' : c.tracks.map(t => {
-    const name = esc(t.id) + (t.csp ? ' <span class="badge">csp/</span>' : '');
+    const cmT = O.cmLinks && O.cmLinks.tracks[t.id];
+    const name = esc(t.id) + (t.csp ? ' <span class="badge">csp/</span>' : '') + (cmT ? ` <a class="badge" href="${esc(cmT.url)}" title="Content Manager download${cmT.version ? ' v' + esc(cmT.version) : ''}">CM</a>` : '');
     if (t.layouts.length === 1) {
       const l = t.layouts[0];
       return `<div class="trow"><span><span class="caret"></span>${name}</span><span class="${l.id ? '' : 'muted'}">${l.id ? esc(l.id) : 'default'}</span>${aiCell(l)}</div>`;
@@ -297,7 +298,9 @@ function renderAll() {
       ${open ? t.layouts.map(l => `<div class="trow tsub"><span></span><span class="${l.id ? '' : 'muted'}">${l.id ? esc(l.id) : 'default'}</span>${aiCell(l)}</div>`).join('') : ''}
     </div>`;
   }).join('');
-  $('cars').innerHTML = c ? c.cars.map(x => `<span class="chip">${esc(x)}</span>`).join('') || '<span class="muted">No cars found.</span>' : '<span class="muted">Not scanned yet.</span>';
+  if (O.clientPacks) $('dropHint').textContent = 'The server gets only the files it needs. Each car and track is also zipped to your bucket, so Content Manager can download it for players (CM badge).';
+  const cmC = (O.cmLinks && O.cmLinks.cars) || {};
+  $('cars').innerHTML = c ? c.cars.map(x => `<span class="chip">${esc(x)}${cmC[x] ? ` <a class="badge" href="${esc(cmC[x].url)}" title="Content Manager download${cmC[x].version ? ' v' + esc(cmC[x].version) : ''}">CM</a>` : ''}</span>`).join('') || '<span class="muted">No cars found.</span>' : '<span class="muted">Not scanned yet.</span>';
   $('carCount').textContent = c ? c.cars.length + ' cars' : '';
   if (document.activeElement !== $('s-defaultCspVersion')) $('s-defaultCspVersion').value = O.settings.defaultCspVersion || '';
 }
@@ -356,12 +359,13 @@ const fmtMB = b => b >= 1048576 ? (b / 1048576).toFixed(b >= 104857600 ? 0 : 1) 
 function renderUploads() {
   $('uploads').innerHTML = jobs.map(j => {
     const pct = j.size ? Math.min(100, Math.round((j.sent || 0) / j.size * 100)) : 0;
-    const status = { uploading: `uploading ${pct}%`, analyzing: 'reading', ready: 'ready to install', installing: 'installing', failed: 'failed', done: 'installed' }[j.state] || j.state;
+    const status = { uploading: `uploading ${pct}%`, analyzing: 'reading', ready: 'ready to install', installing: j.step || 'installing', failed: 'failed', done: 'installed' }[j.state] || j.state;
     const dot = j.state === 'failed' ? 'bad' : j.state === 'done' ? 'ok' : j.state === 'ready' ? 'ok' : 'warn';
     const r = j.result;
     const found = r ? [
       ...r.tracks.map(t => `<div class="found"><span class="lbl">Track</span><span><b>${esc(t.id)}</b>${t.exists ? ' <span class="badge">update</span>' : ''}</span><span class="muted">${t.layouts.map(l => `${esc(l.id || 'default')}${l.pitboxes ? ' · ' + l.pitboxes + ' pits' : ''}${l.ai ? '' : ' · no AI line'}`).join(', ')}</span></div>`),
       ...r.cars.map(c => `<div class="found"><span class="lbl">Car</span><span><b>${esc(c.id)}</b>${c.exists ? ' <span class="badge">update</span>' : ''}</span><span class="muted">${c.checksum ? 'data.acd' : 'no data.acd: the server can\'t check this car'}</span></div>`),
+      ...(r.packs || []).map(p => `<div class="found"><span class="lbl">Download</span><span>${esc(p.id)}.zip</span><span class="muted">${fmtMB(p.bytes)}, ${p.files} files${p.version ? ', v' + esc(p.version) : ''}${(r.links || []).some(l => l.id === p.id) ? ' · published for Content Manager' : ' · for Content Manager'}</span></div>`),
       ...r.problems.map(p => dotMsg('warn', p)),
     ].join('') : '';
     const acts = j.state === 'ready' ? `<button class="btn sm" data-install="${j.id}">Install</button><button class="act" data-discard="${j.id}">discard</button>`
@@ -402,14 +406,19 @@ async function uploadArchive(file) {
   } catch (e) { updateJob(j, { state: 'failed', error: e.message }); }
 }
 async function uploadFolder(name, entries) { // entries: [{path, file}]
-  const keep = entries.filter(e => SERVER_FILE.test(e.path));
+  // with Content Manager downloads on, the whole folder is needed (the client zip); otherwise only server files
+  const junk = /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
+  const keep = entries.filter(e => !junk.test(e.path) && ((O && O.clientPacks) || SERVER_FILE.test(e.path)));
   const j = { name, kind: 'folder', size: keep.reduce((a, e) => a + e.file.size, 0), files: keep.length, sent: 0, state: 'uploading', local: true };
   jobs.unshift(j); renderUploads();
   if (!keep.length) return updateJob(j, { state: 'failed', error: 'No car (data.acd) or track (data/surfaces.ini) in this folder' });
   try {
     const u = await api('POST', '/api/admin/uploads', { kind: 'folder', name });
     j.id = u.id;
-    for (const e of keep) { await putRaw(`/api/admin/uploads/${j.id}/file?path=${encodeURIComponent(e.path)}`, e.file); updateJob(j, { sent: j.sent + e.file.size }); }
+    const queue = [...keep];
+    await Promise.all(Array.from({ length: 4 }, async () => {
+      while (queue.length) { const e = queue.shift(); await putRaw(`/api/admin/uploads/${j.id}/file?path=${encodeURIComponent(e.path)}`, e.file); updateJob(j, { sent: j.sent + e.file.size }); }
+    }));
     await analyze(j);
   } catch (e) { updateJob(j, { state: 'failed', error: e.message }); }
 }
@@ -453,9 +462,19 @@ $('uploads').addEventListener('click', async e => {
   const j = jobs.find(x => x.id === (b.dataset.install || b.dataset.discard));
   if (b.dataset.discard) { if (j && j.id && j.state !== 'done') api('DELETE', '/api/admin/uploads/' + j.id).catch(() => {}); jobs = jobs.filter(x => x !== j); return renderUploads(); }
   if (b.dataset.install && j) {
-    updateJob(j, { state: 'installing', error: null });
-    try { await api('POST', `/api/admin/uploads/${j.id}/install`); updateJob(j, { state: 'done' }); toast('installed ' + j.name); refresh(); }
-    catch (err) { updateJob(j, { state: 'ready', error: err.message }); }
+    updateJob(j, { state: 'installing', error: null, step: null });
+    try {
+      await api('POST', `/api/admin/uploads/${j.id}/install`);
+      // runs on the server in the background: follow its progress
+      for (;;) {
+        await new Promise(r => setTimeout(r, 1500));
+        const u = (await api('GET', '/api/admin/uploads')).uploads.find(x => x.id === j.id);
+        if (!u) { updateJob(j, { state: 'done', step: null }); break; }
+        updateJob(j, { state: u.state, step: u.step, error: u.error, result: u.result || j.result });
+        if (u.state !== 'installing') break;
+      }
+      if (j.state === 'done') { toast('installed ' + j.name); refresh(); }
+    } catch (err) { updateJob(j, { state: 'ready', error: err.message }); }
   }
 });
 // uploads still waiting from an earlier visit

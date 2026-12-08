@@ -76,6 +76,24 @@ docker compose pull && docker compose up -d   # update
 - After the **first** build, open the package on GitHub (*Profile → Packages → ac-server-control → Package settings*) and set its visibility to **Public**, so Wings can pull it without credentials.
 - The egg is generated: `python3 tools/build-egg.py`
 
+## Content Manager downloads (S3 bucket)
+
+Players who don't have a car or track get a **Download** button in Content Manager when the server publishes links in `cfg/cm_content/content.json`. The panel does it for you when an S3 bucket is configured (RustFS, MinIO, Garage, AWS…):
+
+1. Create a bucket that allows **anonymous download** (public read) and an access key that can write to it.
+2. In the panel's Startup variables set **S3 endpoint** (e.g. `https://s3.example.com`), **S3 bucket**, **S3 access key**, **S3 secret key**, and if players reach the bucket through another address, **S3 public URL**. Optional: **S3 folder**.
+3. Restart the panel and run **Healthcheck**: it writes a test file, downloads it anonymously through the public URL and deletes it.
+
+From then on, every car and track you upload is also zipped as a normal mod download (`<folder>/cars/<car>.zip`, `<folder>/tracks/<track>.zip`, the mod folder inside) and its link written to `content.json`:
+
+- **Cars:** every published car is listed.
+- **Track:** only the track the server runs. It is rewritten on every scenario apply. A track link you wrote by hand is kept and comes back when you switch to that track again.
+- **Version:** taken from the mod's `ui_car.json` / `ui_track.json`. Players who already have the same mod aren't asked to download it again.
+- **Folder uploads** send the whole folder (not just server files) while this is on, since the client needs everything.
+- Published items show a **CM** badge in Content. Entries you add to `content.json` yourself are kept.
+
+AssettoServer reads `content.json` when it starts: links from an upload are live after the next restart (applying a scenario restarts it).
+
 ## Leaderboard (second egg)
 
 `AC Leaderboard` is a separate, public page with the best lap per driver for every track and layout. Laps are stored in the leaderboard server's `data/` folder, so they survive restarts, updates and track changes. It runs `ghcr.io/sortifal/ac-leaderboard:latest`.

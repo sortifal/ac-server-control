@@ -159,7 +159,7 @@
 <script src="/srtbw/bundle.js"></script>
 <script src="/app.js"></script>
 <script>
-let O = null, nowField = null;
+let O = null, nowField = null, tileFields = [];
 const openTracks = new Set();
 const fmtBytes = b => b == null ? '—' : b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : (b / 1048576).toFixed(0) + ' MB';
 const fmtUp = ms => { if (!ms) return '—'; const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
@@ -256,13 +256,18 @@ function renderAll() {
   $('connect').innerHTML = O.join ? `<a class="btn" href="${esc(O.join.url)}" target="_blank" rel="noopener">Join server</a><button class="btn ghost" id="copyIp">Copy IP</button>` : '';
   if (O.join) $('copyIp').onclick = () => navigator.clipboard.writeText(`${O.join.ip}:${O.join.httpPort}`).then(() => toast('copied ' + O.join.ip));
 
-  // quick switch
+  // quick switch — each tile carries a quiet ASCII field shaped by its weather
+  tileFields.forEach(f => f.destroy()); tileFields = [];
   $('tiles').innerHTML = O.scenarios.map(s => {
     const bad = s.validation.errors.length, on = s.id === O.currentScenarioId;
-    return `<div class="tile ${on ? 'on' : ''} ${bad ? 'bad' : ''}" data-switch="${s.id}" title="${esc(bad ? s.validation.errors.join('\n') : s.name)}">
+    return `<div class="tile ascii quiet fade ${on ? 'on' : ''} ${bad ? 'bad' : ''}" data-switch="${s.id}" title="${esc(bad ? s.validation.errors.join('\n') : s.name)}">
       <span class="tm">${esc(s.time)}</span>${on ? '<span class="run">Running</span>' : ''}
       <div class="cap"><b>${esc(shortName(s.name))}</b><span>${bad ? 'not ready' : esc(weatherWord(O.weatherTypes, s.weatherType))}</span></div></div>`;
   }).join('') || '<div class="empty">No scenarios yet. Create one in Scenarios.</div>';
+  for (const el of $('tiles').querySelectorAll('.tile')) {
+    const s = O.scenarios.find(x => x.id === el.dataset.switch);
+    if (s) tileFields.push(SRTBW.ascii(el, { mode: asciiModeFor(s.weatherType), speed: 0.4 }));
+  }
 
   const auditRow = (a, full) => `<tr><td class="t">${full ? new Date(a.at).toLocaleString() : when(a.at)}</td><td>${esc(a.who)}</td><td class="muted">${esc(a.action)}</td></tr>`;
   $('recent').innerHTML = (O.audit || []).slice(0, 7).map(a => auditRow(a)).join('') || '<tr><td class="muted">Nothing yet.</td></tr>';

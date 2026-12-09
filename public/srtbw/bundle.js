@@ -23,14 +23,15 @@
       return Math.max(a * a * 2.4 - 1.35, b * b * 2.0 - 1.15); // sparse: only peaks show
     },
     sun: function (x, y, t, s) {
-      var dx = (x - s.cols * 0.5) * 0.55, dy = y - s.rows * 0.35; // x squashed: char cells are ~2:1
-      var d = Math.sqrt(dx * dx + dy * dy), r = Math.max(1.2, s.rows * 0.27);
+      var dx = (x - s.cols * 0.5) * 0.55, dy = y - s.rows * 0.45; // x squashed: char cells are ~2:1
+      var d = Math.sqrt(dx * dx + dy * dy), r = Math.max(1.4, s.rows * 0.32);
       var a = Math.atan2(dy, dx);
-      var v = d <= r ? 1 : Math.pow(Math.max(0, Math.sin(a * 6 + t * 0.35)), 1.5) * Math.max(0, 1 - (d - r) / (r * 1.5)) * 0.7;
-      for (var i = 0; i < 2; i++) {                             // two birds, offset phases
+      // rays: short reach so they fade before the tile edge (the mask feathers it anyway)
+      var v = d <= r ? 1 : Math.pow(Math.max(0, Math.sin(a * 6 + t * 0.35)), 1.5) * Math.max(0, 1 - (d - r) / (r * 0.8)) * 0.85;
+      for (var i = 0; i < 2; i++) {                             // two birds, offset phases, above the caption
         var ph = (t * 0.1 + i * 0.5) % 1;
         if (ph >= 0.35) continue;
-        var bx = ph / 0.35 * s.cols, by = s.rows * (0.62 + i * 0.14) + Math.sin(t * 3 + i * 2.1);
+        var bx = ph / 0.35 * s.cols, by = s.rows * (0.55 + i * 0.13) + Math.sin(t * 3 + i * 2.1);
         if (Math.abs(x - bx) < 0.75 && Math.abs(y - by) < 0.75) v = 1;
         else if (Math.sin(t * 5 + i * 3) > 0 && Math.abs(y - by) < 0.5 && Math.abs(Math.abs(x - bx) - 1) < 0.5) v = Math.max(v, 0.8);
       }
@@ -52,8 +53,10 @@
     function measure() {
       var cs = getComputedStyle(pre), fs = parseFloat(cs.fontSize) || 12;
       var lh = parseFloat(cs.lineHeight) || fs * 1.2;
-      s.cols = Math.max(1, Math.ceil(el.clientWidth / (fs * 0.6)) + 1);
-      s.rows = Math.max(1, Math.ceil(el.clientHeight / lh) + 1);
+      // floor, never ceil+1: the pre clips (overflow:hidden), and an overshooting
+      // column/row shows a half-sliced glyph at the edge — visible on small tiles.
+      s.cols = Math.max(1, Math.floor(el.clientWidth / (fs * 0.6)));
+      s.rows = Math.max(1, Math.floor(el.clientHeight / lh));
       s.drops = [];
       for (var i = 0; i < s.cols; i++) s.drops.push(Math.random() * s.rows * 2 - s.rows);
     }

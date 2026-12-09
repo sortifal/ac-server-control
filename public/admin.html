@@ -260,7 +260,7 @@ function renderAll() {
   tileFields.forEach(f => f.destroy()); tileFields = [];
   $('tiles').innerHTML = O.scenarios.map(s => {
     const bad = s.validation.errors.length, on = s.id === O.currentScenarioId;
-    return `<div class="tile ascii quiet fade ${on ? 'on' : ''} ${bad ? 'bad' : ''}" data-switch="${s.id}" title="${esc(bad ? s.validation.errors.join('\n') : s.name)}">
+    return `<div class="tile ascii loud fade ${on ? 'on' : ''} ${bad ? 'bad' : ''}" data-switch="${s.id}" title="${esc(bad ? s.validation.errors.join('\n') : s.name)}">
       <span class="tm">${esc(s.time)}</span>${on ? '<span class="run">Running</span>' : ''}
       <div class="cap"><b>${esc(shortName(s.name))}</b><span>${bad ? 'not ready' : esc(weatherWord(O.weatherTypes, s.weatherType))}</span></div></div>`;
   }).join('') || '<div class="empty">No scenarios yet. Create one in Scenarios.</div>';

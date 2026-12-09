@@ -53,6 +53,9 @@ body{min-height:100vh}
 .tile .cap span{color:var(--fg-3);flex:0 0 auto;margin-left:var(--space-8)}
 .tile.bad{cursor:not-allowed}
 .tile.ascii{background:var(--bg-3)}
+/* the engine lifts content above the field with .ascii>:not(.ascii-pre){position:relative},
+   which ties and loses the cascade for bundle.css's own absolute overlays — restate them here */
+.tile .cap,.tile .run{position:absolute}
 
 /* ---------- lists ---------- */
 .empty{color:var(--fg-3);font-size:14px;padding:var(--space-14) 0}

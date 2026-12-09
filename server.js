@@ -55,9 +55,16 @@ function loadDotEnv(file) {
   } catch { /* no .env */ }
 }
 const log = (...a) => console.log(new Date().toISOString(), ...a);
+// Pages are self-contained; Discord avatars come from https, everything else is same-origin
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'",
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
 function send(res, code, data, headers = {}) {
   const body = typeof data === 'string' ? data : JSON.stringify(data);
-  res.writeHead(code, { 'Content-Type': typeof data === 'string' ? 'text/plain; charset=utf-8' : 'application/json', 'Cache-Control': 'no-store', ...headers });
+  res.writeHead(code, { 'Content-Type': typeof data === 'string' ? 'text/plain; charset=utf-8' : 'application/json', 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...headers });
   res.end(body);
 }
 function readBody(req) {
@@ -251,7 +258,7 @@ function serveStatic(req, res, pathname) {
   if (!full.startsWith(PUBLIC_DIR)) return send(res, 403, 'Forbidden');
   fs.readFile(full, (err, buf) => {
     if (err) return send(res, 404, 'Not found');
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream', ...SECURITY_HEADERS });
     res.end(buf);
   });
 }

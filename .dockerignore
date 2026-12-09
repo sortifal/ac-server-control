@@ -3,6 +3,7 @@
 data
 .env
 egg
+test
 tools
 *.md
 docker-compose.yml

@@ -143,16 +143,31 @@ if (PANEL && PKEY && PSERVER) {
 
 // ---------------- helpers ----------------
 function fmt(ms) { const m = Math.floor(ms / 60000), s = ((ms % 60000) / 1000).toFixed(3); return (m ? m + ':' + s.padStart(6, '0') : s); }
+// Pages are self-contained; everything is served from this origin
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'",
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+};
 function send(res, code, data, headers = {}) {
   const body = typeof data === 'string' ? data : JSON.stringify(data);
-  res.writeHead(code, { 'Content-Type': typeof data === 'string' ? 'text/plain; charset=utf-8' : 'application/json', 'Cache-Control': 'no-store', ...headers });
+  res.writeHead(code, { 'Content-Type': typeof data === 'string' ? 'text/plain; charset=utf-8' : 'application/json', 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...headers });
   res.end(body);
 }
 function cookies(req) { const o = {}; for (const p of (req.headers.cookie || '').split(';')) { const i = p.indexOf('='); if (i > 0) o[p.slice(0, i).trim()] = decodeURIComponent(p.slice(i + 1).trim()); } return o; }
 function readJson(req) {
-  return new Promise((resolve, reject) => { let s = ''; req.on('data', c => { s += c; if (s.length > 1e5) req.destroy(); }); req.on('end', () => { try { resolve(s ? JSON.parse(s) : {}); } catch { reject(new Error('Invalid JSON')); } }); });
+  return new Promise((resolve, reject) => {
+    let size = 0; const chunks = [];
+    req.on('data', c => { size += c.length; if (size > 1e5) { reject(new Error('Body too large')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(new Error('Invalid JSON')); } });
+    req.on('error', reject);
+  });
 }
+const TRUST_PROXY = env.TRUST_PROXY === '1' || env.TRUST_PROXY === 'true';
+const clientIp = req => (TRUST_PROXY && req.headers['x-forwarded-for']) ? req.headers['x-forwarded-for'].split(',')[0].trim() : (req.socket.remoteAddress || '');
 const sessions = new Map();
+const loginAttempts = new Map();
 const isAdmin = req => { const t = cookies(req).acl_admin; const e = t && sessions.get(t); return !!e && e > Date.now(); };
 const publicLap = l => ({ id: l.id, at: l.at, track: l.track, layout: l.layout, driver: l.driver, car: l.car, ms: l.ms, cuts: l.cuts, valid: l.valid, unknown: !!l.unknown, record: !!l.record, pb: !!l.pb, session: l.session });
 
@@ -166,7 +181,7 @@ function serveStatic(res, p) {
   if (!path.resolve(file).startsWith(root)) return send(res, 404, 'Not found');
   fs.readFile(file, (err, buf) => {
     if (err) return send(res, 404, 'Not found');
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', ...SECURITY_HEADERS, 'Cache-Control': 'no-cache' });
     res.end(buf);
   });
 }
@@ -197,10 +212,14 @@ http.createServer(async (req, res) => {
     // ----- admin: remove a bad lap -----
     if (p === '/api/admin/login' && m === 'POST') {
       if (!ADMIN_PASSWORD) return send(res, 403, { error: 'No admin password is set' });
+      const ip = clientIp(req), rec = loginAttempts.get(ip) || { n: 0, at: Date.now() };
+      if (Date.now() - rec.at > 15 * 60000) { rec.n = 0; rec.at = Date.now(); }
+      if (rec.n >= 10) return send(res, 429, { error: 'Too many attempts, wait 15 minutes' });
       const { password } = await readJson(req);
       const a = crypto.createHash('sha256').update(String(password || '')).digest(), b = crypto.createHash('sha256').update(ADMIN_PASSWORD).digest();
       await new Promise(r => setTimeout(r, 400));
-      if (!crypto.timingSafeEqual(a, b)) return send(res, 401, { error: 'Wrong password' });
+      if (!crypto.timingSafeEqual(a, b)) { rec.n++; loginAttempts.set(ip, rec); return send(res, 401, { error: 'Wrong password' }); }
+      loginAttempts.delete(ip);
       const t = crypto.randomBytes(24).toString('hex'); sessions.set(t, Date.now() + 8 * 3600e3);
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
       return send(res, 200, { ok: true }, { 'Set-Cookie': `acl_admin=${t}; Path=/; Max-Age=28800; SameSite=Strict; HttpOnly${secure}` });

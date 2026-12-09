@@ -26,7 +26,7 @@ class Laps {
   add({ track, layout, driver, guid, car, ms, cuts, session, unknown = false }) {
     const lap = { id: crypto.randomBytes(6).toString('hex'), at: Date.now(), track, layout: layout || '',
       driver: driver || 'Unknown driver', guid: guid || '', car: car || 'unknown', ms, cuts: cuts || 0,
-      session: session || '', valid: cuts === 0 && ms >= this.minMs && !unknown, unknown: !!unknown || undefined };
+      session: session || '', valid: (cuts || 0) === 0 && ms >= this.minMs && !unknown, unknown: !!unknown || undefined };
     const before = lap.valid ? this.board(track, layout) : [];
     const key = lap.guid || lap.driver;
     const mine = before.find(r => (r.guid || r.driver) === key);

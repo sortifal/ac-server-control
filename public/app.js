@@ -16,8 +16,9 @@ async function api(method, url, body) {
 function weatherWord(names, type) { return String(names[type] ?? 'custom').toLowerCase(); }
 function asciiModeFor(type) {
   type = Number(type);
-  if (type <= 14) return 'rain';                        // drizzle, rain, storms, snow, sleet
-  if ((type >= 16 && type <= 25) || type === 32) return 'noise'; // clouds, fog, haze, dust, hail
-  if (type === 31 || type >= 26) return 'wave';          // wind, squalls
-  return 'wave';                                         // clear
+  if (type === 15) return 'sun';                      // clear
+  if (type >= 16 && type <= 19) return 'clouds';     // few..overcast clouds
+  if (type >= 20 && type <= 25) return 'noise';      // fog, mist, smoke, haze, sand, dust
+  if (type <= 14 || type === 32) return 'rain';      // drizzle..sleet, hail
+  return 'wave';                                     // squalls..windy, unknown
 }

@@ -27,7 +27,9 @@ jobs:
         run: |
           node --check server.js
           for f in lib/*.js leaderboard/server.js leaderboard/lib/*.js public/app.js public/srtbw/*.js; do node --check "$f"; done
-          node --test test/
+          # Node 22-25 treat a directory arg as one test file instead of a
+          # search root (nodejs/node#64555); list the files explicitly.
+          node --test test/*.test.js
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3

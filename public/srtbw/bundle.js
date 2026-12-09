@@ -16,7 +16,26 @@
       var r = Math.sqrt(dx * dx + dy * dy), a = Math.atan2(dy, dx);
       return (0.5 + 0.5 * Math.sin(r * 14 - t * 2 + Math.sin(a * 3 + t) * 1.2)) * Math.max(0, 1 - r * 0.85);
     },
-    rain: function (x, y, t, s) { var d = s.drops[x] - y, len = s.rows * 0.6; if (d < 0 || d >= len) return 0; var v = 1 - d / len; return v * v; }
+    rain: function (x, y, t, s) { var d = s.drops[x] - y, len = s.rows * 0.6; if (d < 0 || d >= len) return 0; var v = 1 - d / len; return v * v; },
+    clouds: function (x, y, t) {
+      var a = noise(x * 0.22 + t * 0.45, y * 0.9);           // fast, flattened banks
+      var b = noise(x * 0.13 - t * 0.22 + 40, y * 0.7 + 7);  // slower layer, offset
+      return Math.max(a * a * 2.4 - 1.35, b * b * 2.0 - 1.15); // sparse: only peaks show
+    },
+    sun: function (x, y, t, s) {
+      var dx = (x - s.cols * 0.5) * 0.55, dy = y - s.rows * 0.35; // x squashed: char cells are ~2:1
+      var d = Math.sqrt(dx * dx + dy * dy), r = Math.max(1.2, s.rows * 0.27);
+      var a = Math.atan2(dy, dx);
+      var v = d <= r ? 1 : Math.pow(Math.max(0, Math.sin(a * 6 + t * 0.35)), 1.5) * Math.max(0, 1 - (d - r) / (r * 1.5)) * 0.7;
+      for (var i = 0; i < 2; i++) {                             // two birds, offset phases
+        var ph = (t * 0.1 + i * 0.5) % 1;
+        if (ph >= 0.35) continue;
+        var bx = ph / 0.35 * s.cols, by = s.rows * (0.62 + i * 0.14) + Math.sin(t * 3 + i * 2.1);
+        if (Math.abs(x - bx) < 0.75 && Math.abs(y - by) < 0.75) v = 1;
+        else if (Math.sin(t * 5 + i * 3) > 0 && Math.abs(y - by) < 0.5 && Math.abs(Math.abs(x - bx) - 1) < 0.5) v = Math.max(v, 0.8);
+      }
+      return v;
+    }
   };
 
   function ascii(el, o) {
@@ -83,5 +102,6 @@
   window.SRTBW = window.SRTBW || {};
   window.SRTBW.ascii = ascii;
   window.SRTBW.asciiAuto = asciiAuto;
-  window.SRTBW.asciiModes = ["wave", "noise", "orbit", "rain"];
+  window.SRTBW.asciiModes = ["wave", "noise", "orbit", "rain", "clouds", "sun"];
+  window.SRTBW.fields = FIELDS;
 })();

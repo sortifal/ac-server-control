@@ -84,7 +84,6 @@ function clientIp(req) {
   if (TRUST_PROXY && req.headers['x-forwarded-for']) return req.headers['x-forwarded-for'].split(',')[0].trim();
   return req.socket.remoteAddress || '';
 }
-const hashIp = ip => crypto.createHash('sha256').update('acwebui:' + ip).digest('hex').slice(0, 16);
 
 // ---------------- admin sessions ----------------
 // token -> { exp, user: {name, avatar, discordId, role, pelicanUser, method}, checkedAt }

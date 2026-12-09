@@ -2,12 +2,12 @@
 body{min-height:100vh}
 .shell{display:grid;grid-template-columns:var(--sidebar) 1fr;min-height:100vh}
 .shell .side{position:sticky;top:0;height:100vh;width:auto;overflow:auto}
-.side nav a{align-items:flex-start}
-.side nav a .n{padding-top:2px}
+.side nav a,.side nav button{align-items:flex-start}
+.side nav a .n,.side nav button .n{padding-top:2px}
 .side .nt{display:flex;flex-direction:column;min-width:0;gap:2px}
 .side .nt > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .side .nt small{font:11px var(--font-mono);color:var(--fg-4)}
-.side nav a.on .nt small{color:var(--fg-3)}
+.side nav a.on .nt small,.side nav button.on .nt small{color:var(--fg-3)}
 .side .foot{margin-top:auto;padding:16px var(--space-22) 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:var(--space-14)}
 .side .foot .acts{display:flex;justify-content:space-between}
 .side .foot .act{padding:0}
@@ -24,7 +24,7 @@ body{min-height:100vh}
 .stats.four .stat:last-child{border-right:0;margin-right:0}
 .stat b.mono{font-family:var(--font-mono);letter-spacing:-.02em}
 
-.box{padding:var(--space-22) 0;border-bottom:1px solid var(--line)}
+.box{padding:var(--space-22) 0;border-bottom:1px solid var(--line);overflow-x:auto}
 .box:last-child{border-bottom:0}
 .box h3{margin-bottom:var(--space-14);display:flex;align-items:baseline;gap:var(--space-10)}
 .box h3 .r{margin-left:auto;font:11px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--fg-4)}
@@ -53,7 +53,7 @@ table.board tr.first .time{font-weight:500}
   .shell{grid-template-columns:1fr}
   .shell .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:var(--space-14) 0}
   .side nav{flex-direction:row;overflow-x:auto}
-  .side nav a{flex:0 0 auto}
+  .side nav a,.side nav button{flex:0 0 auto}
   .side .foot{display:none}
   .main{padding:0 18px 40px}
   table.board td:nth-child(3),table.board th:nth-child(3),table.board td.t,table.board th:nth-child(7){display:none}

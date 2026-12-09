@@ -28,9 +28,8 @@ code{font-family:var(--font-mono);font-size:.9em;color:var(--fg-2)}
 .topbar h1{font-size:30px;letter-spacing:-.015em;line-height:1.15;margin-top:12px}
 .topbar h1 span,.hero h1 span{color:var(--fg-3)}
 /* buttons */
-.btn{appearance:none;display:inline-flex;align-items:center;gap:10px;height:30px;padding:0 14px;font:14px/14px var(--font-display);cursor:pointer;background:var(--bg);color:var(--primary);border:1px solid var(--line-2);transition:background .12s,color .12s,border-color .12s;white-space:nowrap}
+.btn{appearance:none;display:inline-flex;align-items:center;gap:10px;height:30px;padding:0 14px;font:14px/14px var(--font-display);cursor:pointer;background:var(--bg);color:var(--primary);border:1px solid var(--line-2);transition:background .15s,color .15s,border-color .15s;white-space:nowrap}
 .btn:hover{border-color:var(--fg-3)}
-.btn:focus-visible{outline:1px solid var(--fg);outline-offset:2px}
 .btn.primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
 .btn.primary::after{content:"▸";font-size:11px;margin-left:14px}
 .btn.primary.noarrow::after{content:none}
@@ -41,7 +40,7 @@ code{font-family:var(--font-mono);font-size:.9em;color:var(--fg-2)}
 .btn.danger{color:var(--err)} .btn.danger:hover{border-color:var(--err)}
 .btn.sm{height:26px;font-size:12px;padding:0 10px}
 .btn:disabled{opacity:.4;cursor:not-allowed}
-.act{appearance:none;background:none;border:0;font:12px/12px var(--font-mono);color:var(--fg-3);padding:0 0 0 10px;cursor:pointer}
+.act{appearance:none;background:none;border:0;font:12px/12px var(--font-mono);color:var(--fg-3);padding:0 0 0 10px;cursor:pointer;transition:color .15s}
 .act:hover{color:var(--fg)}
 /* segmented */
 .seg{display:flex;flex-wrap:wrap;gap:6px}
@@ -68,7 +67,7 @@ code{font-family:var(--font-mono);font-size:.9em;color:var(--fg-2)}
 /* forms */
 input,select,textarea{width:100%;background:var(--bg-2);border:1px solid var(--line-2);color:var(--fg);padding:8px 10px;font:14px var(--font-sans);outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--fg-3)}
-input[type=checkbox]{width:14px;height:14px;accent-color:var(--primary)}
+input[type=checkbox]{width:14px;height:14px;accent-color:var(--primary);cursor:pointer}
 textarea{font:12px/1.6 var(--font-mono);min-height:90px}
 label{display:flex;flex-direction:column;gap:6px;font:11px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--fg-4)}
 label.inline{flex-direction:row;align-items:center;gap:8px;text-transform:none;letter-spacing:0;font:14px var(--font-sans);color:var(--fg)}
@@ -89,11 +88,11 @@ pre{background:var(--bg-2);border:1px solid var(--line);padding:12px;overflow:au
 .side .brand{padding:0 22px 22px;border-bottom:1px solid var(--line)}
 .side .brand .kicker{margin-top:8px}
 .side nav{display:flex;flex-direction:column;padding:14px 10px;gap:2px}
-.side nav a{display:flex;align-items:center;gap:12px;padding:9px 12px;font-size:14px;color:var(--fg-2);cursor:pointer;border:1px solid transparent}
-.side nav a .n{font:11px var(--font-mono);color:var(--fg-4)}
-.side nav a:hover{color:var(--fg)}
-.side nav a.on{color:var(--fg);border-color:var(--line-2);background:var(--bg-2)}
-.side nav a.on .n{color:var(--fg-2)}
+.side nav a,.side nav button{appearance:none;display:flex;align-items:center;gap:12px;padding:9px 12px;font-family:inherit;font-size:14px;text-align:left;color:var(--fg-2);cursor:pointer;border:1px solid transparent;background:none;transition:color .15s,border-color .15s,background .15s}
+.side nav a .n,.side nav button .n{font:11px var(--font-mono);color:var(--fg-4)}
+.side nav a:hover,.side nav button:hover{color:var(--fg)}
+.side nav a.on,.side nav button.on{color:var(--fg);border-color:var(--line-2);background:var(--bg-2)}
+.side nav a.on .n,.side nav button.on .n{color:var(--fg-2)}
 /* tiles */
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
 .tile{position:relative;aspect-ratio:16/9;border:1px solid var(--line-2);overflow:hidden;cursor:pointer;background:var(--bg-3)}
@@ -118,3 +117,7 @@ pre{background:var(--bg-2);border:1px solid var(--line);padding:12px;overflow:au
 .login h1{font-size:28px;letter-spacing:-.015em;line-height:1.15}
 .login h1 span{display:block;color:var(--fg-3)}
 .btn.wide{height:38px;justify-content:center}
+/* keyboard focus: one visible ring for every interactive element */
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:1px solid var(--fg);outline-offset:2px}
+/* reduced motion: CSS transitions off; bundle.js already freezes the ASCII fields */
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}

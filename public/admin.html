@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0b0b">
 <title>Admin Panel</title>
-<script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('srtbw-theme') || 'dark'); } catch (e) {}</script>
+<script src="/srtbw/core.js"></script>
 <link rel="stylesheet" href="/srtbw/tokens.css">
 <link rel="stylesheet" href="/srtbw/bundle.css">
 <link rel="stylesheet" href="/app.css">
@@ -19,7 +19,7 @@
     <form class="login" onsubmit="return false">
       <span class="kicker">Admin panel</span>
       <h1>Sign in with Pelican.<span>Server admins only.</span></h1>
-      <div class="msg err" id="loginErr" style="display:none"></div>
+      <div class="msg err" id="loginErr" role="alert" style="display:none"></div>
       <a class="btn primary noarrow wide" id="discordBtn" href="/auth/discord" style="display:none">Continue with Discord</a>
       <div id="pwBox" style="display:none;flex-direction:column;gap:var(--space-10)">
         <label>Emergency password<input type="password" id="pw" autocomplete="current-password"></label>
@@ -34,11 +34,11 @@
   <aside class="side">
     <div class="brand"><div class="wordmark" id="wordmark">@server</div><div class="kicker">Admin panel</div></div>
     <nav id="nav">
-      <a class="on" data-tab="overview"><span class="n">01</span>Overview</a>
-      <a data-tab="scen"><span class="n">02</span>Scenarios</a>
-      <a data-tab="content"><span class="n">03</span>Content</a>
-      <a data-tab="log"><span class="n">04</span>Log</a>
-      <a data-tab="health"><span class="n">05</span>Healthcheck</a>
+      <button type="button" class="on" aria-current="page" data-tab="overview"><span class="n">01</span>Overview</button>
+      <button type="button" data-tab="scen"><span class="n">02</span>Scenarios</button>
+      <button type="button" data-tab="content"><span class="n">03</span>Content</button>
+      <button type="button" data-tab="log"><span class="n">04</span>Log</button>
+      <button type="button" data-tab="health"><span class="n">05</span>Healthcheck</button>
       <a id="lbLink" href="#" target="_blank" rel="noopener" style="display:none"><span class="n">↗</span>Leaderboard</a>
     </nav>
     <div class="foot">
@@ -154,17 +154,15 @@
   </main>
 </div>
 
-<div class="drawer" id="drawer"><div class="sheet" id="sheet"></div></div>
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="sheet" id="sheet"></div></div>
 
 <script src="/srtbw/bundle.js"></script>
 <script src="/app.js"></script>
 <script>
 let O = null, nowField = null;
 const openTracks = new Set();
-const $ = id => document.getElementById(id);
 const fmtBytes = b => b == null ? '—' : b >= 1073741824 ? (b / 1073741824).toFixed(1) + ' GB' : (b / 1048576).toFixed(0) + ' MB';
 const fmtUp = ms => { if (!ms) return '—'; const s = Math.floor(ms / 1000), d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`; };
-const when = t => { const d = (Date.now() - t) / 1000; return d < 60 ? 'just now' : d < 3600 ? Math.floor(d / 60) + 'm ago' : d < 86400 ? Math.floor(d / 3600) + 'h ago' : new Date(t).toLocaleDateString(); };
 const dotMsg = (kind, text) => `<div class="msg"><span class="dot ${kind}"></span>${esc(text)}</div>`;
 
 // ---------- theme ----------
@@ -194,13 +192,18 @@ $('loginBtn').onclick = async () => { try { await api('POST', '/api/admin/login'
 $('logout').onclick = async () => { await api('POST', '/api/admin/logout'); location.href = '/'; };
 
 // ---------- navigation ----------
+const editorDrawer = drawerSetup('drawer');
 function go(tab) {
   if (!$('p-' + tab)) tab = 'overview';
-  document.querySelectorAll('#nav a').forEach(x => x.classList.toggle('on', x.dataset.tab === tab));
+  document.querySelectorAll('#nav [data-tab]').forEach(x => {
+    const on = x.dataset.tab === tab;
+    x.classList.toggle('on', on);
+    if (on) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current');
+  });
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + tab));
   history.replaceState(null, '', '#' + tab);
 }
-document.querySelectorAll('#nav a[data-tab]').forEach(a => a.onclick = () => go(a.dataset.tab));
+document.querySelectorAll('#nav [data-tab]').forEach(a => a.onclick = () => go(a.dataset.tab));
 if (location.hash) go({ activity: 'log', diag: 'health' }[location.hash.slice(1)] || location.hash.slice(1));
 async function refresh() { O = await api('GET', '/api/admin/overview'); renderAll(); }
 function scName(id) { const s = O.scenarios.find(x => x.id === id); return s ? s.name : (id ? '(deleted)' : '—'); }
@@ -347,8 +350,7 @@ $('runDiag').onclick = async () => {
   } catch (e) { $('diag').innerHTML = `<tr><td>${dotMsg('bad', e.message)}</td></tr>`; }
 };
 $('drawer').onclick = e => { if (e.target.id === 'drawer') closeDrawer(); };
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
-function closeDrawer() { $('drawer').classList.remove('on'); }
+function closeDrawer() { editorDrawer.close(); }
 
 // ---------- content uploads ----------
 const SERVER_FILE = /(^|\/)(data\.acd|data\/[^/]+|ai\/fast_lane\.aip?|models[^/]*\.ini|ui_track\.json)$/i;
@@ -537,7 +539,7 @@ function openEditor(sc) {
   const tracks = (O.content && O.content.tracks) || [];
   const noContent = !tracks.length;
   $('sheet').innerHTML = `
-    <h2>${sc ? 'Edit scenario' : 'New scenario'}</h2>
+    <h2 id="sheetTitle">${sc ? 'Edit scenario' : 'New scenario'}</h2>
     ${noContent ? dotMsg('warn', 'Scan server content first to get track and car lists. You can still type names.') : ''}
     <div class="group"><div class="gt">Basics</div>
       <label>Name<input id="e-name" value="${esc(d.name)}" maxlength="80"></label>
@@ -589,7 +591,7 @@ function openEditor(sc) {
       ${sc ? '<button class="btn danger" id="e-del">Delete</button>' : ''}<div class="spacer"></div>
       <button class="btn ghost" id="e-cancel">Cancel</button><button class="btn primary noarrow" id="e-save">Save</button>
     </div>`;
-  $('drawer').classList.add('on');
+  editorDrawer.open();
   renderRules(d.rules || {});
 
   const showAi = () => {

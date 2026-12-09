@@ -7,8 +7,9 @@
   --scrim:rgba(0, 0, 0, 0.7);
   --fg:#e6e6e6;
   --fg-2:#9a9a9a;
-  --fg-3:#6b6b6b;
-  --fg-4:#4a4a4a;
+  /* fg-3/fg-4 stay above 4.5:1 on --bg (WCAG AA for the small mono labels) */
+  --fg-3:#8b8b8b;
+  --fg-4:#797979;
   --line:#1f1f1f;
   --line-2:#2c2c2c;
   --primary:#ffffff;
@@ -50,7 +51,7 @@
   --fg:#141414;
   --fg-2:#555555;
   --fg-3:#6e6e6e;
-  --fg-4:#9a9a9a;
+  --fg-4:#737373;
   --line:#e6e6e6;
   --line-2:#d0d0d0;
   --primary:#0b0b0b;

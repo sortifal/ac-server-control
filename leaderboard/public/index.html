@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0b0b">
 <title>Leaderboard</title>
-<script>try { document.documentElement.setAttribute('data-theme', localStorage.getItem('srtbw-theme') || 'dark'); } catch (e) {}</script>
+<script src="/srtbw/core.js"></script>
 <link rel="stylesheet" href="/srtbw/tokens.css">
 <link rel="stylesheet" href="/srtbw/bundle.css">
 <link rel="stylesheet" href="/lb.css">
@@ -46,9 +46,9 @@
   </main>
 </div>
 
-<div class="drawer" id="loginDrawer"><form class="sheet login" id="loginForm" onsubmit="return false">
+<div class="drawer" id="loginDrawer" role="dialog" aria-modal="true" aria-labelledby="loginTitle"><form class="sheet login" id="loginForm" onsubmit="return false">
   <span class="kicker">Leaderboard</span>
-  <h2>Admin</h2>
+  <h2 id="loginTitle">Admin</h2>
   <p class="sec-p">Sign in to remove a lap that shouldn't count.</p>
   <label>Password<input type="password" id="pw" autocomplete="current-password"></label>
   <div class="tb-actions"><button class="btn primary noarrow" id="loginBtn" type="submit">Sign in</button><button class="btn ghost" type="button" id="loginCancel">Cancel</button></div>
@@ -56,19 +56,13 @@
 
 <script src="/srtbw/bundle.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// $, esc, toast, when and the theme helpers come from /srtbw/core.js (loaded in <head>)
 const fmt = ms => { const m = Math.floor(ms / 60000), s = ((ms % 60000) / 1000).toFixed(3); return m ? m + ':' + s.padStart(6, '0') : s; };
 const gap = ms => ms ? '+' + (ms >= 60000 ? fmt(ms) : (ms / 1000).toFixed(3)) : '';
-const when = t => { const d = (Date.now() - t) / 1000; return d < 60 ? 'just now' : d < 3600 ? Math.floor(d / 60) + 'm ago' : d < 86400 ? Math.floor(d / 3600) + 'h ago' : d < 86400 * 7 ? Math.floor(d / 86400) + 'd ago' : new Date(t).toLocaleDateString(); };
 const pretty = id => String(id || '').replace(/^(ks|rt|acf|gt|fsr|btcc|t78|asw)_/i, '').replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 const carName = id => pretty(id);
 const key = (t, l) => t + '/' + (l || '');
 async function get(u) { const r = await fetch(u, { credentials: 'same-origin' }); if (!r.ok) throw new Error(r.statusText); return r.json(); }
-function toast(msg, err) {
-  let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
-  t.textContent = msg; t.classList.toggle('err', !!err); t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3000);
-}
 
 let S = null, tracks = [], sel = null, car = '', emptyField = null;
 const hashSel = () => { const h = decodeURIComponent(location.hash.slice(1)); if (!h) return null; const [t, l = ''] = h.split('/'); return { track: t, layout: l }; };
@@ -93,7 +87,7 @@ function renderSide() {
     ? `<span class="dot ok"></span>${esc(pretty(l.track))}${l.layout ? ' · ' + esc(l.layout) : ''}${S.connected.length ? ` · ${S.connected.length} on track` : ''}`
     : l.track ? `<span class="dot warn"></span>no data lately · ${esc(pretty(l.track))}`
     : S.packets ? '<span class="dot warn"></span>receiving, waiting for a session start' : '<span class="dot bad"></span>nothing received from the AC server';
-  $('theme').textContent = (localStorage.getItem('srtbw-theme') || 'dark') === 'dark' ? 'light theme' : 'dark theme';
+  $('theme').textContent = getTheme() === 'dark' ? 'light theme' : 'dark theme';
   $('adminBtn').textContent = S.admin ? 'log out' : S.adminEnabled ? 'admin' : '';
   // track list: running track first, then most recent activity
   const list = [...tracks];
@@ -101,8 +95,8 @@ function renderSide() {
   list.sort((a, b) => (b.track === l.track && b.layout === (l.layout || '')) - (a.track === l.track && a.layout === (l.layout || '')));
   $('nav').innerHTML = list.map((t, i) => {
     const on = sel && t.track === sel.track && t.layout === sel.layout, running = t.track === l.track && t.layout === (l.layout || '');
-    return `<a class="${on ? 'on' : ''}" data-sel="${esc(key(t.track, t.layout))}"><span class="n">${String(i + 1).padStart(2, '0')}</span>
-      <span class="nt"><span>${esc(pretty(t.track))}${running ? ' <span class="badge g">live</span>' : ''}</span><small>${t.layout ? esc(t.layout) + ' · ' : ''}${t.record ? fmt(t.record.ms) : 'no laps yet'}</small></span></a>`;
+    return `<button type="button" class="${on ? 'on' : ''}" data-sel="${esc(key(t.track, t.layout))}"><span class="n">${String(i + 1).padStart(2, '0')}</span>
+      <span class="nt"><span>${esc(pretty(t.track))}${running ? ' <span class="badge g">live</span>' : ''}</span><small>${t.layout ? esc(t.layout) + ' · ' : ''}${t.record ? fmt(t.record.ms) : 'no laps yet'}</small></span></button>`;
   }).join('') || '<span class="empty" style="padding:0 12px">No laps yet.</span>';
 }
 
@@ -147,16 +141,18 @@ function renderRecent(list) {
 // ---------- events ----------
 $('nav').addEventListener('click', e => { const a = e.target.closest('[data-sel]'); if (!a) return; const [t, l = ''] = a.dataset.sel.split('/'); sel = { track: t, layout: l }; car = ''; location.hash = encodeURIComponent(a.dataset.sel); renderSide(); renderMain(); });
 $('car').onchange = e => { car = e.target.value; renderMain(); };
-$('theme').onclick = () => { const t = (localStorage.getItem('srtbw-theme') || 'dark') === 'dark' ? 'light' : 'dark'; document.documentElement.setAttribute('data-theme', t); try { localStorage.setItem('srtbw-theme', t); } catch (e) {} renderSide(); };
+$('theme').onclick = () => { setTheme(getTheme() === 'dark' ? 'light' : 'dark'); renderSide(); };
+const loginDrawer = drawerSetup('loginDrawer');
+$('loginDrawer').addEventListener('click', e => { if (e.target.id === 'loginDrawer') loginDrawer.close(); });
 $('adminBtn').onclick = async () => {
   if (S.admin) { await fetch('/api/admin/logout', { method: 'POST' }); return load(); }
-  $('loginDrawer').classList.add('on'); setTimeout(() => $('pw').focus(), 50);
+  loginDrawer.open();
 };
-$('loginCancel').onclick = () => $('loginDrawer').classList.remove('on');
+$('loginCancel').onclick = () => loginDrawer.close();
 $('loginBtn').onclick = async () => {
   const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) });
   if (!r.ok) return toast((await r.json().catch(() => ({}))).error || 'sign-in failed', true);
-  $('loginDrawer').classList.remove('on'); $('pw').value = ''; toast('signed in'); load();
+  loginDrawer.close(); $('pw').value = ''; toast('signed in'); load();
 };
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-del]'); if (!b) return;

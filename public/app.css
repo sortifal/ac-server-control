@@ -31,7 +31,7 @@ body{min-height:100vh}
 /* ---------- overview ---------- */
 .stats.six{grid-template-columns:repeat(6,1fr)}
 .cols{display:grid;grid-template-columns:340px 1fr;gap:40px;align-items:start}
-.box{padding:var(--space-22) 0;border-bottom:1px solid var(--line)}
+.box{padding:var(--space-22) 0;border-bottom:1px solid var(--line);overflow-x:auto}
 .box:last-child{border-bottom:0}
 .box h3{margin-bottom:var(--space-14)}
 .box h3 .r{font:11px var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--fg-4)}
@@ -88,7 +88,7 @@ button.trow:hover{background:var(--bg-2)}
 #tracks > .trow:last-child,#tracks > .tgroup:last-child > .trow:last-child{border-bottom:0}
 
 /* ---------- content uploads ---------- */
-.drop{position:relative;min-height:150px;border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;transition:border-color .12s}
+.drop{position:relative;min-height:150px;border:1px solid var(--line-2);display:flex;align-items:center;justify-content:center;transition:border-color .15s}
 .drop.over{border-color:var(--fg)}
 .drop .drop-in{position:relative;z-index:1;color:var(--fg);display:flex;flex-direction:column;align-items:center;gap:var(--space-10);padding:var(--space-22);text-align:center;background:var(--bg);border:1px solid var(--line)}
 .drop .drop-in > span:first-child{font-size:15px}
@@ -120,7 +120,7 @@ button.trow:hover{background:var(--bg-2)}
   .stats.six .stat:nth-child(2n){border-right:0;margin-right:0}
 }
 
-a.badge{text-decoration:none;margin-left:4px}
+a.badge{text-decoration:none;margin-left:4px;cursor:pointer}
 a.badge:hover{color:var(--fg);border-color:var(--fg-2)}
 
 details.rg>summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline}

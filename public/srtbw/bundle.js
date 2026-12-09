@@ -23,8 +23,8 @@
       return Math.max(a * a * 2.4 - 1.35, b * b * 2.0 - 1.15); // sparse: only peaks show
     },
     sun: function (x, y, t, s) {
-      var dx = (x - s.cols * 0.5) * 0.55, dy = y - s.rows * 0.45; // x squashed: char cells are ~2:1
-      var d = Math.sqrt(dx * dx + dy * dy), r = Math.max(1.4, s.rows * 0.32);
+      var dx = (x - s.cols * 0.7) * 0.55, dy = y - s.rows * 0.32; // x squashed: char cells are ~2:1; top-right placement
+      var d = Math.sqrt(dx * dx + dy * dy), r = Math.max(1.2, s.rows * 0.24);
       var a = Math.atan2(dy, dx);
       // rays: short reach so they fade before the tile edge (the mask feathers it anyway)
       var v = d <= r ? 1 : Math.pow(Math.max(0, Math.sin(a * 6 + t * 0.35)), 1.5) * Math.max(0, 1 - (d - r) / (r * 0.8)) * 0.85;
@@ -34,6 +34,25 @@
         var bx = ph / 0.35 * s.cols, by = s.rows * (0.55 + i * 0.13) + Math.sin(t * 3 + i * 2.1);
         if (Math.abs(x - bx) < 0.75 && Math.abs(y - by) < 0.75) v = 1;
         else if (Math.sin(t * 5 + i * 3) > 0 && Math.abs(y - by) < 0.5 && Math.abs(Math.abs(x - bx) - 1) < 0.5) v = Math.max(v, 0.8);
+      }
+      return v;
+    },
+    moon: function (x, y, t, s) {
+      // fat crescent: a bright disc minus a shadow disc offset to its left, so the
+      // lit limb faces right and the horns point into the field
+      var dx = (x - s.cols * 0.7) * 0.55, dy = y - s.rows * 0.35; // x squashed like the sun; top-right placement
+      var r = Math.max(1.1, s.rows * 0.26);
+      var d = Math.sqrt(dx * dx + dy * dy);
+      var sx = dx + r * 0.85, sy = dy + r * 0.15;                 // shadow disc, left + a hair up
+      var v = d <= r && sx * sx + sy * sy > r * r ? 1 : 0;
+      if (v === 0) {
+        for (var i = 0; i < 2; i++) {                             // two sparse twinkling stars…
+          var ph = t * 2 + i * 2.7;
+          if (Math.sin(ph) <= -0.2) continue;                     // on/off blink, not a strobe
+          // …kept left of the crescent and above the caption/badges, so none is half-eaten
+          var stx = s.cols * (0.08 + 0.35 * hash(i * 13 + 1, 0.5)), sty = s.rows * (0.2 + 0.5 * hash(i * 13 + 5, 2.5));
+          if (Math.abs(x - stx) < 0.6 && Math.abs(y - sty) < 0.6) v = 0.4 + 0.6 * Math.max(0, Math.sin(ph));
+        }
       }
       return v;
     }
@@ -105,6 +124,6 @@
   window.SRTBW = window.SRTBW || {};
   window.SRTBW.ascii = ascii;
   window.SRTBW.asciiAuto = asciiAuto;
-  window.SRTBW.asciiModes = ["wave", "noise", "orbit", "rain", "clouds", "sun"];
+  window.SRTBW.asciiModes = ["wave", "noise", "orbit", "rain", "clouds", "sun", "moon"];
   window.SRTBW.fields = FIELDS;
 })();

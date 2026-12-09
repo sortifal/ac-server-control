@@ -240,7 +240,7 @@ function renderAll() {
   ].map(([k, v, sub, meter]) => `<div class="stat"><span class="lbl">${k}</span><b>${v}</b>${sub ? `<small>${esc(sub)}</small>` : ''}${meter != null ? `<div class="meter"><i style="width:${Math.min(100, Math.max(0, meter))}%"></i></div>` : ''}</div>`).join('');
 
   // now running: ASCII field shaped by the weather
-  const mode = cur ? asciiModeFor(cur.weatherType) : 'orbit';
+  const mode = cur ? asciiModeFor(cur.weatherType, cur.time) : 'orbit';
   if (!nowField) nowField = SRTBW.ascii($('now'), { mode, speed: 0.5 });
   else if (nowField._mode !== mode) nowField.setMode(mode);
   nowField._mode = mode;
@@ -266,7 +266,7 @@ function renderAll() {
   }).join('') || '<div class="empty">No scenarios yet. Create one in Scenarios.</div>';
   for (const el of $('tiles').querySelectorAll('.tile')) {
     const s = O.scenarios.find(x => x.id === el.dataset.switch);
-    if (s) tileFields.push(SRTBW.ascii(el, { mode: asciiModeFor(s.weatherType), speed: 0.4 }));
+    if (s) tileFields.push(SRTBW.ascii(el, { mode: asciiModeFor(s.weatherType, s.time), speed: 0.4 }));
   }
 
   const auditRow = (a, full) => `<tr><td class="t">${full ? new Date(a.at).toLocaleString() : when(a.at)}</td><td>${esc(a.who)}</td><td class="muted">${esc(a.action)}</td></tr>`;
